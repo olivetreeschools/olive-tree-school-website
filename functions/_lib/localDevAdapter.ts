@@ -7,7 +7,7 @@ import * as authSession from '../api/auth/session.ts';
 import * as contentSection from '../api/content/[section].ts';
 import * as mediaList from '../api/media/list.ts';
 import * as mediaUpload from '../api/media/upload.ts';
-import * as mediaServe from '../api/media/[...path].ts';
+import * as mediaServe from '../api/media/[[path]].ts';
 import * as enquiries from '../api/enquiries.ts';
 import * as backups from '../api/backups.ts';
 import * as audit from '../api/audit.ts';
