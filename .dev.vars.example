@@ -1,0 +1,8 @@
+# Copy this file to `.dev.vars` for local development (NEVER commit `.dev.vars`)
+# Generate ADMIN_PASSWORD_HASH using:
+#   node scripts/hash-admin-password.mjs "YourStrongLocalPassword"
+
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=pbkdf2_sha256$100000$replace_with_salt_hex$replace_with_hash_hex
+AUTH_SECRET=replace-with-at-least-32-chars-random-secret
+

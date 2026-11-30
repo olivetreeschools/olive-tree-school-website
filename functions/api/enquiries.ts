@@ -1,0 +1,299 @@
+import type { PagesContextLike } from '../_lib/types.ts';
+import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
+import { appendAuditLog, requireBucket } from '../_lib/storage.ts';
+
+export type EnquiryStatus =
+  | 'new'
+  | 'contacted'
+  | 'follow_up_required'
+  | 'scheduled'
+  | 'enrolled'
+  | 'not_interested'
+  | 'archived';
+
+export interface EnquiryRecord {
+  id: string;
+  type: 'admission' | 'visit';
+  studentName?: string;
+  age?: string;
+  grade?: string;
+  academicYear?: string;
+  parentName: string;
+  phone: string;
+  preferredDate?: string;
+  timeSlot?: string;
+  message?: string;
+  status: EnquiryStatus;
+  notes?: string;
+  followUpDate?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function cleanStr(val: unknown, maxLen = 200): string {
+  return typeof val === 'string' ? val.trim().slice(0, maxLen) : '';
+}
+
+function csvEscape(val: string): string {
+  const raw = val || '';
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export async function onRequestPost(context: PagesContextLike): Promise<Response> {
+  const { request, env } = context;
+  let bucket;
+  try {
+    bucket = requireBucket(env);
+  } catch (err: any) {
+    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ success: false, error: 'Invalid JSON payload.' }, 400);
+  }
+
+  const type = body.type === 'visit' ? 'visit' : 'admission';
+  const parentName = cleanStr(body.parentName, 100);
+  const phone = cleanStr(body.phone, 30);
+
+  if (!parentName || phone.replace(/\D/g, '').length < 10) {
+    return jsonResponse(
+      { success: false, error: 'Parent name and valid 10-digit phone are required.' },
+      400
+    );
+  }
+
+  const now = new Date().toISOString();
+  const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const record: EnquiryRecord = {
+    id,
+    type,
+    studentName: type === 'admission' ? cleanStr(body.studentName, 100) : undefined,
+    age: type === 'admission' ? cleanStr(body.age, 40) : undefined,
+    grade: type === 'admission' ? cleanStr(body.grade, 40) : undefined,
+    academicYear: type === 'admission' ? cleanStr(body.academicYear, 25) : undefined,
+    parentName,
+    phone,
+    preferredDate: type === 'visit' ? cleanStr(body.preferredDate, 40) : undefined,
+    timeSlot: type === 'visit' ? cleanStr(body.timeSlot, 40) : undefined,
+    message: cleanStr(body.message, 500) || undefined,
+    status: 'new',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const key = `enquiries/${type}/${id}.json`;
+  await bucket.put(key, JSON.stringify(record, null, 2), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+
+  return jsonResponse({ success: true, id: record.id }, 201);
+}
+
+export async function onRequestGet(context: PagesContextLike): Promise<Response> {
+  const { request, env } = context;
+  const auth = await requireAdmin(request, env, {
+    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
+  });
+  if (!auth.ok) return auth.response;
+
+  let bucket;
+  try {
+    bucket = requireBucket(env);
+  } catch (err: any) {
+    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+  }
+
+  const url = new URL(request.url);
+  const typeFilter = url.searchParams.get('type');
+  const format = url.searchParams.get('format');
+  const searchQuery = (url.searchParams.get('search') || '').trim().toLowerCase();
+  const statusFilter = (url.searchParams.get('status') || '').trim();
+  const dateFrom = (url.searchParams.get('dateFrom') || '').trim();
+  const dateTo = (url.searchParams.get('dateTo') || '').trim();
+  const sortOrder = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
+  const page = Math.max(1, Number(url.searchParams.get('page') || 1));
+  const pageSize = Math.min(250, Math.max(1, Number(url.searchParams.get('pageSize') || 250)));
+
+  const prefix =
+    typeFilter === 'admission' || typeFilter === 'visit'
+      ? `enquiries/${typeFilter}/`
+      : 'enquiries/';
+
+  const listed = await bucket.list({ prefix, limit: 500 });
+  let records: EnquiryRecord[] = [];
+
+  for (const objMeta of listed.objects) {
+    const obj = await bucket.get(objMeta.key);
+    if (obj) {
+      try {
+        records.push(await obj.json<EnquiryRecord>());
+      } catch {
+        // Skip malformed record
+      }
+    }
+  }
+
+  if (statusFilter && statusFilter !== 'all') {
+    records = records.filter((r) => r.status === statusFilter);
+  }
+  if (dateFrom) {
+    records = records.filter((r) => (r.createdAt || '').slice(0, 10) >= dateFrom);
+  }
+  if (dateTo) {
+    records = records.filter((r) => (r.createdAt || '').slice(0, 10) <= dateTo);
+  }
+  if (searchQuery) {
+    records = records.filter((r) =>
+      [r.parentName, r.studentName, r.phone, r.grade, r.message, r.notes]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(searchQuery))
+    );
+  }
+
+  records.sort((a, b) =>
+    sortOrder === 'oldest'
+      ? (a.createdAt || '').localeCompare(b.createdAt || '')
+      : (b.createdAt || '').localeCompare(a.createdAt || '')
+  );
+
+  const total = records.length;
+  const pagedRecords = format === 'csv' ? records : records.slice((page - 1) * pageSize, page * pageSize);
+
+  if (format === 'csv') {
+    const header = [
+      'ID',
+      'Type',
+      'Status',
+      'Parent Name',
+      'Phone',
+      'Student Name',
+      'Age',
+      'Grade',
+      'Academic Year',
+      'Preferred Date',
+      'Time Slot',
+      'Message',
+      'Staff Notes',
+      'Created At',
+    ].join(',');
+    const rows = records.map((r) =>
+      [
+        csvEscape(r.id),
+        csvEscape(r.type),
+        csvEscape(r.status),
+        csvEscape(r.parentName),
+        csvEscape(r.phone),
+        csvEscape(r.studentName || ''),
+        csvEscape(r.age || ''),
+        csvEscape(r.grade || ''),
+        csvEscape(r.academicYear || ''),
+        csvEscape(r.preferredDate || ''),
+        csvEscape(r.timeSlot || ''),
+        csvEscape(r.message || ''),
+        csvEscape(r.notes || ''),
+        csvEscape(r.createdAt),
+      ].join(',')
+    );
+    return new Response([header, ...rows].join('\n'), {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': `attachment; filename="olive-tree-${typeFilter || 'all'}-enquiries.csv"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  return jsonResponse({ success: true, total, page, pageSize, records: pagedRecords });
+}
+
+export async function onRequestPatch(context: PagesContextLike): Promise<Response> {
+  const { request, env } = context;
+  const auth = await requireAdmin(request, env, {
+    requireCsrf: true,
+    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
+  });
+  if (!auth.ok) return auth.response;
+
+  let bucket;
+  try {
+    bucket = requireBucket(env);
+  } catch (err: any) {
+    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+  }
+
+  let body: {
+    id?: string;
+    ids?: string[];
+    type?: 'admission' | 'visit';
+    status?: EnquiryRecord['status'];
+    notes?: string;
+    followUpDate?: string;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ success: false, error: 'Invalid JSON payload.' }, 400);
+  }
+
+  const targetIds = Array.isArray(body.ids) && body.ids.length > 0 ? body.ids : body.id ? [body.id] : [];
+  if (targetIds.length === 0 || (body.type !== 'admission' && body.type !== 'visit')) {
+    return jsonResponse({ success: false, error: 'Enquiry id(s) and type are required.' }, 400);
+  }
+
+  const validStatuses = new Set<EnquiryStatus>([
+    'new',
+    'contacted',
+    'follow_up_required',
+    'scheduled',
+    'enrolled',
+    'not_interested',
+    'archived',
+  ]);
+  const updatedRecords: EnquiryRecord[] = [];
+
+  for (const targetId of targetIds) {
+    const key = `enquiries/${body.type}/${targetId}.json`;
+    const obj = await bucket.get(key);
+    if (!obj) continue;
+    const existing = await obj.json<EnquiryRecord>();
+    const updated: EnquiryRecord = {
+      ...existing,
+      status: body.status && validStatuses.has(body.status) ? body.status : existing.status,
+      notes: typeof body.notes === 'string' ? body.notes.slice(0, 500) : existing.notes,
+      followUpDate:
+        typeof body.followUpDate === 'string'
+          ? body.followUpDate.slice(0, 25) || undefined
+          : existing.followUpDate,
+      updatedAt: new Date().toISOString(),
+    };
+    await bucket.put(key, JSON.stringify(updated, null, 2), {
+      httpMetadata: { contentType: 'application/json' },
+    });
+    updatedRecords.push(updated);
+  }
+
+  if (updatedRecords.length === 0) {
+    return jsonResponse({ success: false, error: 'Enquiry record(s) not found.' }, 404);
+  }
+
+  await appendAuditLog(env, {
+    actor: auth.session.sub,
+    role: auth.session.role,
+    action: updatedRecords.length > 1 ? 'BULK_UPDATE_ENQUIRIES' : 'UPDATE_ENQUIRY',
+    target: `${body.type}:${updatedRecords.length}`,
+    details: `Status -> ${updatedRecords[0].status}`,
+  });
+
+  return jsonResponse({
+    success: true,
+    record: updatedRecords[0],
+    updatedCount: updatedRecords.length,
+  });
+}
+

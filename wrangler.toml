@@ -1,0 +1,18 @@
+# Cloudflare Pages + Functions + R2 Configuration
+# Run locally with: npx wrangler pages dev dist --r2 OTS_BUCKET
+# (or `npm run dev` which uses the local file-backed R2 adapter in .wrangler-local-r2/)
+
+name = "olive-tree-school"
+compatibility_date = "2025-05-01"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "OTS_BUCKET"
+bucket_name = "olive-tree-school-storage"
+preview_bucket_name = "olive-tree-school-storage-preview"
+
+# Optional caching layer only (R2 remains the permanent source of truth):
+# [[kv_namespaces]]
+# binding = "OTS_CACHE"
+# id = "<REPLACE_WITH_KV_NAMESPACE_ID>"
+
