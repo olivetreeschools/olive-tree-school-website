@@ -293,3 +293,62 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
     updatedCount: updatedRecords.length,
   });
 }
+
+export async function onRequestDelete(context: PagesContextLike): Promise<Response> {
+  const { request, env } = context;
+  const auth = await requireAdmin(request, env, {
+    requireCsrf: true,
+    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
+  });
+  if (!auth.ok) return auth.response;
+
+  let kv;
+  try {
+    kv = requireKV(env);
+  } catch (err: any) {
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
+  }
+
+  const url = new URL(request.url);
+  let id = (url.searchParams.get('id') || '').trim();
+  let type = (url.searchParams.get('type') || '').trim();
+
+  if (!id || !type) {
+    try {
+      const body = (await request.json()) as { id?: string; type?: string };
+      if (!id && typeof body.id === 'string') id = body.id.trim();
+      if (!type && typeof body.type === 'string') type = body.type.trim();
+    } catch {
+      // No JSON body
+    }
+  }
+
+  if (
+    !id ||
+    id.includes('..') ||
+    id.includes('/') ||
+    id.includes('\\') ||
+    (type !== 'admission' && type !== 'visit')
+  ) {
+    return jsonResponse({ success: false, error: 'Valid enquiry id and type are required.' }, 400);
+  }
+
+  const key = `enquiries:${type}:${id}`;
+  const existing = (await kv.get(key, 'json')) as EnquiryRecord | null;
+  if (!existing) {
+    return jsonResponse({ success: false, error: 'Enquiry record not found.' }, 404);
+  }
+
+  await kv.delete(key);
+  await appendAuditLog(env, {
+    actor: auth.session.sub,
+    role: auth.session.role,
+    action: 'DELETE_ENQUIRY',
+    target: `${type}:${id}`,
+    details: existing.studentName
+      ? `${existing.studentName} (${existing.parentName})`
+      : existing.parentName,
+  });
+
+  return jsonResponse({ success: true, deleted: id, type });
+}

@@ -278,6 +278,7 @@ export async function dispatchLocalPagesFunction(
     if (method === 'GET') return enquiries.onRequestGet(ctx());
     if (method === 'POST') return enquiries.onRequestPost(ctx());
     if (method === 'PATCH') return enquiries.onRequestPatch(ctx());
+    if (method === 'DELETE') return enquiries.onRequestDelete(ctx());
   }
 
   if (pathname === '/api/backups') {

@@ -362,8 +362,7 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'visits' && <EnquiryManager key="visit" mode="visit" isDark={isDark} />}
           {activeTab === 'media' && <MediaLibrary isDark={isDark} />}
           {activeTab === 'seo' && <SeoManager isDark={isDark} onDirtyChange={setEditorDirty} />}
-          {(activeTab === 'staff' ||
-            activeTab === 'activity' ||
+          {(activeTab === 'activity' ||
             activeTab === 'backups' ||
             activeTab === 'revisions' ||
             activeTab === 'settings') && (

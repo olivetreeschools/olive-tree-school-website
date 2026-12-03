@@ -9,9 +9,11 @@ import {
   X,
   Archive,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import { AdmissionEnquiryService, CampusVisitService } from '../../services';
 import type { EnquiryRecord, EnquiryStatus } from '../../types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface EnquiryManagerProps {
   mode: 'admission' | 'visit';
@@ -51,6 +53,32 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
   const [detailNotes, setDetailNotes] = useState('');
   const [detailFollowUp, setDetailFollowUp] = useState('');
   const [savingDetail, setSavingDetail] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<EnquiryRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setDeleting(true);
+    setStatusMsg(null);
+    try {
+      await svc.delete(target.id);
+      setRecords((prev) => prev.filter((r) => r.id !== target.id));
+      setTotal((prev) => Math.max(0, prev - 1));
+      setSelectedIds((prev) => prev.filter((id) => id !== target.id));
+      if (detailRecord?.id === target.id) setDetailRecord(null);
+      const displayName = target.studentName
+        ? `${target.studentName} (${target.parentName})`
+        : target.parentName;
+      setStatusMsg({ type: 'ok', text: `Permanently deleted enquiry for ${displayName}.` });
+      await loadRecords();
+    } catch (err: any) {
+      setStatusMsg({ type: 'err', text: err?.message || 'Failed to delete enquiry.' });
+    } finally {
+      setDeleteTarget(null);
+      setDeleting(false);
+    }
+  };
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -338,6 +366,15 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
                         >
                           {rec.status === 'archived' ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(rec)}
+                          className="p-1.5 rounded border border-rose-200 dark:border-rose-900/60 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          title="Delete Enquiry Permanently"
+                          aria-label={`Delete ${rec.studentName || rec.parentName}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -354,13 +391,24 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
                       <div className="font-bold">{rec.studentName || rec.parentName}</div>
                       <div className="text-slate-500">{rec.parentName} • {rec.phone}</div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openDetail(rec)}
-                      className="px-2.5 py-1 rounded border border-slate-300 dark:border-[#243B32] font-semibold cursor-pointer"
-                    >
-                      Details
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(rec)}
+                        className="px-2.5 py-1 rounded border border-slate-300 dark:border-[#243B32] font-semibold cursor-pointer"
+                      >
+                        Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(rec)}
+                        className="p-1.5 rounded border border-rose-200 dark:border-rose-900/60 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                        title="Delete Enquiry Permanently"
+                        aria-label={`Delete ${rec.studentName || rec.parentName}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-slate-500">{new Date(rec.createdAt).toLocaleDateString()}</span>
@@ -467,6 +515,26 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete Enquiry Permanently?"
+        message={`Permanently delete the enquiry for ${
+          deleteTarget?.studentName
+            ? `${deleteTarget.studentName} (Parent: ${deleteTarget.parentName})`
+            : deleteTarget?.parentName || 'this record'
+        }? Permanent deletion cannot be undone.`}
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Permanently'}
+        cancelLabel="Cancel"
+        danger
+        isDark={isDark}
+        onConfirm={() => {
+          if (!deleting) void handleConfirmDelete();
+        }}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 };

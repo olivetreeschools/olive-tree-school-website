@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ShieldCheck,
   Download,
   Upload,
   RotateCcw,
@@ -15,12 +14,12 @@ import {
 } from 'lucide-react';
 import { useSchool } from '../../context/SchoolContext';
 import { BackupService, SystemService, type HealthStatus } from '../../services';
-import type { AdminRole, AuditLogEntry, BackupObjectInfo } from '../../types';
+import type { AuditLogEntry, BackupObjectInfo } from '../../types';
 import type { AdminSectionId } from './adminTypes';
 import { ConfirmDialog } from './ConfirmDialog';
 
 interface SystemPagesProps {
-  sectionId: 'staff' | 'activity' | 'backups' | 'revisions' | 'settings';
+  sectionId: 'activity' | 'backups' | 'revisions' | 'settings';
   isDark: boolean;
   onNavigate: (tab: AdminSectionId) => void;
 }
@@ -32,7 +31,7 @@ interface ExtendedBackupInfo extends BackupObjectInfo {
 }
 
 export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onNavigate }) => {
-  const { adminUser, storageMode, siteConfig, refreshPublicContent, resetDemoData } = useSchool();
+  const { siteConfig, refreshPublicContent, resetDemoData } = useSchool();
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -40,7 +39,6 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
   const [revisions, setRevisions] = useState<BackupObjectInfo[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [health, setHealth] = useState<HealthStatus | null>(null);
-  const [staffAccounts, setStaffAccounts] = useState<Array<{ username: string; role: AdminRole; source: string }>>([]);
 
   const [search, setSearch] = useState('');
   const [sectionFilter, setSectionFilter] = useState('all');
@@ -70,9 +68,6 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
       } else if (sectionId === 'settings') {
         const res = await SystemService.getHealth();
         setHealth(res.health);
-      } else if (sectionId === 'staff') {
-        const res = await SystemService.getStaff();
-        setStaffAccounts(res.accounts || []);
       }
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Failed to load system data.' });
@@ -104,58 +99,6 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
         <span>{statusMsg.text}</span>
       </div>
     );
-
-  // =========================================================================
-  // STAFF MANAGEMENT
-  // =========================================================================
-  if (sectionId === 'staff') {
-    return (
-      <div className="space-y-4">
-        {renderStatus()}
-        <div className={cardClass}>
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="w-5 h-5 text-[#D97706] shrink-0 mt-0.5" />
-            <div className="text-xs sm:text-sm space-y-1">
-              <div className="font-bold">
-                Signed-In Session: {adminUser?.username} ({adminUser?.role})
-              </div>
-              <div className="text-slate-500">
-                Storage Mode: <code>{storageMode}</code> • Expires:{' '}
-                {adminUser?.expiresAt ? new Date(adminUser.expiresAt).toLocaleString() : 'Active'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className={cardClass}>
-          <h3 className="text-sm font-bold mb-3">Configured Staff Accounts ({staffAccounts.length})</h3>
-          <div className="divide-y divide-slate-100 dark:divide-[#243B32] text-xs">
-            {staffAccounts.map((acc) => (
-              <div key={`${acc.username}-${acc.role}`} className="py-2.5 flex items-center justify-between gap-2">
-                <div>
-                  <span className="font-semibold">{acc.username}</span>
-                  <span className="text-slate-500 ms-2">({acc.source})</span>
-                </div>
-                <span className="px-2 py-0.5 rounded bg-[#133829] text-white font-mono text-[11px]">{acc.role}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className={`${cardClass} text-xs space-y-2`}>
-          <h3 className="text-sm font-bold">Role-Based Access Control (Enforced Server-Side)</h3>
-          <ul className="list-disc ps-5 space-y-1 text-slate-600 dark:text-slate-300">
-            <li><code>super_admin</code>: Full access to content, media, enquiries, backups, and settings.</li>
-            <li><code>editor</code>: Content editors, Notice Board, Gallery, Media Library, and backup exports.</li>
-            <li><code>admissions_staff</code>: Admission Enquiries, Campus Visits, and CSV export (blocked with <code>403</code> on content/backups).</li>
-          </ul>
-          <p className="text-slate-500 pt-1">
-            To add additional staff accounts securely without a database, generate PBKDF2-SHA256 hashes with <code>node scripts/hash-admin-password.mjs</code> and configure the <code>STAFF_ACCOUNTS_JSON</code> Cloudflare Secret (or <code>.dev.vars</code> locally). Password hashes are never stored in R2.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   // =========================================================================
   // ACTIVITY LOGS
@@ -454,30 +397,6 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
                     <Eye className="w-3.5 h-3.5" />
                     <span>Inspect</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmAction({
-                        title: 'Restore Previous Revision?',
-                        message: `Restore revision ${r.key} as live published content? The current version will remain archived in history.`,
-                        confirmLabel: 'Restore Revision',
-                        danger: false,
-                        onConfirm: async () => {
-                          try {
-                            const res = await BackupService.restoreRevision(r.key);
-                            await refreshPublicContent();
-                            await loadData();
-                            setStatusMsg({ type: 'ok', text: `Restored ${res.restored} from ${r.key}` });
-                          } catch (err: any) {
-                            setStatusMsg({ type: 'err', text: err?.message || 'Revision restore failed.' });
-                          }
-                        },
-                      });
-                    }}
-                    className="px-3 py-1 rounded bg-[#133829] text-white font-semibold cursor-pointer"
-                  >
-                    Restore
-                  </button>
                 </div>
               </div>
             ))
@@ -492,26 +411,11 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
                 <button type="button" onClick={() => setPreviewRevisionKey(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
               <p className="text-xs text-slate-500">
-                Section: <strong>{previewRevisionKey.split('/')[1]}</strong>. Restoring creates a new version (preserving optimistic concurrency and archiving the current version).
+                Section: <strong>{previewRevisionKey.split('/')[1] || previewRevisionKey.split(':')[1]}</strong>. Read-only archived snapshot of this section&apos;s previous version.
               </p>
             </div>
           </div>
         )}
-
-        <ConfirmDialog
-          open={Boolean(confirmAction)}
-          title={confirmAction?.title || ''}
-          message={confirmAction?.message || ''}
-          confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
-          danger={confirmAction?.danger ?? false}
-          isDark={isDark}
-          onConfirm={() => {
-            const fn = confirmAction?.onConfirm;
-            setConfirmAction(null);
-            if (fn) void fn();
-          }}
-          onCancel={() => setConfirmAction(null)}
-        />
       </div>
     );
   }

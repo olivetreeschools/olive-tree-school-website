@@ -15,7 +15,6 @@ import {
   ClipboardList,
   CalendarCheck,
   FolderOpen,
-  Users,
   Activity,
   DatabaseBackup,
   History,
@@ -41,7 +40,6 @@ export type AdminSectionId =
   | 'admissions'
   | 'visits'
   | 'media'
-  | 'staff'
   | 'activity'
   | 'backups'
   | 'revisions'
@@ -199,14 +197,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: FolderOpen,
     allowedRoles: ['super_admin', 'editor'],
     description: 'Centralized KV asset browser with usage checks and safe deletion.',
-  },
-  {
-    id: 'staff',
-    label: 'Staff Management',
-    group: 'SYSTEM',
-    icon: Users,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-    description: 'Active session, role permissions matrix, and Cloudflare Secrets setup.',
   },
   {
     id: 'activity',

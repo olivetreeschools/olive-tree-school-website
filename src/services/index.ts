@@ -1,5 +1,4 @@
 import type {
-  AdminRole,
   AdminUser,
   AuditLogEntry,
   BackupObjectInfo,
@@ -217,6 +216,11 @@ export const AdmissionEnquiryService = {
       body: JSON.stringify({ ids, type: 'admission', status }),
     });
   },
+  async delete(id: string): Promise<{ success: boolean; deleted: string }> {
+    return apiRequest(`/api/enquiries?type=admission&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
   getCsvExportUrl(): string {
     return '/api/enquiries?type=admission&format=csv';
   },
@@ -271,6 +275,11 @@ export const CampusVisitService = {
     return apiRequest('/api/enquiries', {
       method: 'PATCH',
       body: JSON.stringify({ ids, type: 'visit', status }),
+    });
+  },
+  async delete(id: string): Promise<{ success: boolean; deleted: string }> {
+    return apiRequest(`/api/enquiries?type=visit&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
     });
   },
   getCsvExportUrl(): string {
@@ -354,14 +363,6 @@ export const SystemService = {
   },
   async globalSearch(q: string): Promise<{ success: boolean; results: GlobalSearchResult[] }> {
     return apiRequest(`/api/search?q=${encodeURIComponent(q)}`);
-  },
-  async getStaff(): Promise<{
-    success: boolean;
-    currentUser: AdminUser;
-    accounts: Array<{ username: string; role: AdminRole; source: string }>;
-    multiUserSupportedViaSecrets: boolean;
-  }> {
-    return apiRequest('/api/staff');
   },
 };
 
