@@ -16,16 +16,7 @@ import {
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import type { GalleryPhoto } from '../types';
-
-// Curated 6 representative photographs for homepage preview
-const CURATED_HOMEPAGE_PHOTO_IDS = [
-  'gallery-2', // UKG Kindergarten & Montessori Sensory Exploration
-  'gallery-1', // Primary Grade 1 Academic Classroom — Value-Based Learning
-  'gallery-5', // Class 2 Tarbiyah, Islamic Akhlaq & Classroom Etiquette
-  'gallery-4', // Campus Playground — Slides, Swings & Healthy Physical Fitness
-  'gallery-10', // Classroom Building Veranda, Yellow Pillars & Green Lawn
-  'gallery-6', // School Campus Entrance Gate & Administration
-];
+import { selectHomepageGalleryPhotos } from '../utils/gallery';
 
 export const CampusGallery: React.FC = () => {
   const {
@@ -73,11 +64,9 @@ export const CampusGallery: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastActiveElementRef = useRef<HTMLElement | null>(null);
 
-  // 6 Curated photos
+  // 6 representative homepage photos (featured -> uploaded KV photos -> curated defaults)
   const curatedPhotos = useMemo(() => {
-    const selected = galleryPhotos.filter((p) => CURATED_HOMEPAGE_PHOTO_IDS.includes(p.id));
-    if (selected.length === 6) return selected;
-    return galleryPhotos.slice(0, 6);
+    return selectHomepageGalleryPhotos(galleryPhotos, 6);
   }, [galleryPhotos]);
 
   // Full gallery filtered photos
@@ -345,7 +334,10 @@ export const CampusGallery: React.FC = () => {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer active:scale-95"
               >
                 <Images className="w-4 h-4 text-amber-300" />
-                <span>{t.gallery.viewAllPhotos || 'View All Photos (12)'}</span>
+                <span>{(t.gallery.viewAllPhotos || 'View All Photos').replace(/\s*\(\d+\)\s*$/, '')}</span>
+                <span className="text-xs bg-emerald-900/80 px-2 py-0.5 rounded-full text-emerald-200 font-mono">
+                  {galleryPhotos.length}
+                </span>
               </button>
             )}
 
@@ -580,7 +572,7 @@ export const CampusGallery: React.FC = () => {
                 className="inline-flex items-center gap-3 px-7 py-3.5 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm sm:text-base shadow-lg transition-all active:scale-95 cursor-pointer group"
               >
                 <Images className="w-5 h-5 text-amber-300 group-hover:scale-110 transition-transform" />
-                <span>{t.gallery.viewAllPhotos || 'View All Photos (12)'}</span>
+                <span>{(t.gallery.viewAllPhotos || 'View All Photos').replace(/\s*\(\d+\)\s*$/, '')}</span>
                 <span className="text-xs bg-emerald-900/80 px-2.5 py-0.5 rounded-full text-emerald-200 font-mono">
                   {galleryPhotos.length}
                 </span>

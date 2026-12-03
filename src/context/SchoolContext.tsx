@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { getInterpolatedTranslations } from '../data/translations';
 import { defaultGalleryPhotos } from '../data/defaultGallery';
+import { sanitizeGalleryPhotos } from '../utils/gallery';
 import {
   AuthenticationService,
   GalleryService,
@@ -228,7 +229,10 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setNotices(overrides.notices);
       }
       if (Array.isArray(overrides.gallery) && overrides.gallery.length > 0) {
-        setGalleryPhotos(overrides.gallery);
+        const sanitized = sanitizeGalleryPhotos(overrides.gallery);
+        if (sanitized.length > 0) {
+          setGalleryPhotos(sanitized);
+        }
       }
     } catch {
       // Graceful fallback to static defaults when R2 is not yet initialized

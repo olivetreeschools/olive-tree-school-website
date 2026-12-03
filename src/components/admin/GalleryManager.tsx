@@ -118,7 +118,12 @@ export const GalleryManager: React.FC<GalleryManagerProps> = ({ isDark }) => {
       )}
 
       <div className={`${cardClass} space-y-3`}>
-        <div className="text-sm font-bold">Upload Campus Photographs (Auto-optimized WebP)</div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-bold">Upload Campus Photographs (Auto-optimized WebP)</div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+            {galleryPhotos.length} Photos
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <select value={gCategory} onChange={(e) => setGCategory(e.target.value as GalleryPhoto['category'])} className={inputClass}>
             <option value="classrooms">Classrooms</option>
