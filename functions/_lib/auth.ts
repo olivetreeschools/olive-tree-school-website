@@ -1,14 +1,12 @@
 import type { AdminRole, Env, SessionPayload } from './types.ts';
 import { generateRandomHex, signSession, verifySession } from './crypto.ts';
+import { checkRateLimit, clearRateLimit, recordRateLimitHit } from './rateLimit.ts';
 
 export const SESSION_COOKIE_NAME = 'ots_session';
 export const CSRF_COOKIE_NAME = 'ots_csrf';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
 
-// In-memory IP login rate limiter per Worker isolate (5 attempts / 10 minutes)
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 10 * 60 }; // 5 attempts / 10 minutes
 
 export function getClientIp(request: Request): string {
   return (
@@ -18,30 +16,20 @@ export function getClientIp(request: Request): string {
   );
 }
 
-export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const rec = loginAttempts.get(ip);
-  if (!rec || now > rec.resetAt) {
-    return { allowed: true };
-  }
-  if (rec.count >= MAX_ATTEMPTS) {
-    return { allowed: false, retryAfterSec: Math.ceil((rec.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
+export async function checkLoginRateLimit(
+  env: Env,
+  ip: string
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  const res = await checkRateLimit(env, 'login', ip, LOGIN_RATE_LIMIT);
+  return { allowed: res.allowed, retryAfterSec: res.retryAfterSec };
 }
 
-export function recordFailedLogin(ip: string): void {
-  const now = Date.now();
-  const rec = loginAttempts.get(ip);
-  if (!rec || now > rec.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-  } else {
-    rec.count += 1;
-  }
+export async function recordFailedLogin(env: Env, ip: string): Promise<void> {
+  await recordRateLimitHit(env, 'login', ip, LOGIN_RATE_LIMIT);
 }
 
-export function clearLoginAttempts(ip: string): void {
-  loginAttempts.delete(ip);
+export async function clearLoginAttempts(env: Env, ip: string): Promise<void> {
+  await clearRateLimit(env, 'login', ip);
 }
 
 export function parseCookies(request: Request): Record<string, string> {
@@ -83,7 +71,7 @@ export async function createSessionCookies(
   request: Request,
   env: Env,
   username: string,
-  role: AdminRole = 'super_admin'
+  role: AdminRole = 'admin'
 ): Promise<{ cookies: string[]; csrfToken: string; payload: SessionPayload }> {
   if (!env.AUTH_SECRET) {
     throw new Error('AUTH_SECRET is not configured in environment secrets.');
@@ -187,7 +175,7 @@ export async function getAuthenticatedSession(
 export async function requireAdmin(
   request: Request,
   env: Env,
-  options: { requireCsrf?: boolean; allowedRoles?: AdminRole[] } = {}
+  options: { requireCsrf?: boolean } = {}
 ): Promise<{ ok: true; session: SessionPayload } | { ok: false; response: Response }> {
   if (!env.AUTH_SECRET || !env.ADMIN_PASSWORD_HASH) {
     return {
@@ -211,16 +199,6 @@ export async function requireAdmin(
       response: jsonResponse(
         { success: false, code: 'UNAUTHORIZED', error: 'Authentication required.' },
         401
-      ),
-    };
-  }
-
-  if (options.allowedRoles && !options.allowedRoles.includes(session.role)) {
-    return {
-      ok: false,
-      response: jsonResponse(
-        { success: false, code: 'FORBIDDEN', error: 'Insufficient role permissions.' },
-        403
       ),
     };
   }

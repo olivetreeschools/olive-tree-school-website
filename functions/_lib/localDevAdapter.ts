@@ -12,7 +12,6 @@ import { KV_MAX_VALUE_BYTES } from './storage.ts';
 import * as authLogin from '../api/auth/login.ts';
 import * as authLogout from '../api/auth/logout.ts';
 import * as authSession from '../api/auth/session.ts';
-import * as authDiag from '../api/auth/diag.ts';
 import * as contentSection from '../api/content/[section].ts';
 import * as mediaList from '../api/media/list.ts';
 import * as mediaUpload from '../api/media/upload.ts';
@@ -22,7 +21,6 @@ import * as backups from '../api/backups.ts';
 import * as audit from '../api/audit.ts';
 import * as health from '../api/health.ts';
 import * as search from '../api/search.ts';
-import * as staff from '../api/staff.ts';
 
 /**
  * Local file-backed Workers KV-compatible namespace for development (`npm run dev`).
@@ -236,7 +234,6 @@ export function createLocalDevEnv(rootDir: string): Env {
     OTS_KV: new LocalFileKVNamespace(path.join(rootDir, '.wrangler-local-kv')),
     ADMIN_USERNAME: devVars.ADMIN_USERNAME || process.env.ADMIN_USERNAME,
     ADMIN_PASSWORD_HASH: devVars.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD_HASH,
-    STAFF_ACCOUNTS_JSON: devVars.STAFF_ACCOUNTS_JSON || process.env.STAFF_ACCOUNTS_JSON,
     AUTH_SECRET: devVars.AUTH_SECRET || process.env.AUTH_SECRET,
     STORAGE_MODE: 'local-dev-kv',
   };
@@ -258,7 +255,6 @@ export async function dispatchLocalPagesFunction(
   if (pathname === '/api/auth/login' && method === 'POST') return authLogin.onRequestPost(ctx());
   if (pathname === '/api/auth/logout' && method === 'POST') return authLogout.onRequestPost(ctx());
   if (pathname === '/api/auth/session' && method === 'GET') return authSession.onRequestGet(ctx());
-  if (pathname === '/api/auth/diag' && method === 'GET') return authDiag.onRequestGet(ctx());
 
   if (pathname.startsWith('/api/content/')) {
     const section = pathname.slice('/api/content/'.length);
@@ -290,7 +286,6 @@ export async function dispatchLocalPagesFunction(
   if (pathname === '/api/audit' && method === 'GET') return audit.onRequestGet(ctx());
   if (pathname === '/api/health' && method === 'GET') return health.onRequestGet(ctx());
   if (pathname === '/api/search' && method === 'GET') return search.onRequestGet(ctx());
-  if (pathname === '/api/staff' && method === 'GET') return staff.onRequestGet(ctx());
 
   return null;
 }

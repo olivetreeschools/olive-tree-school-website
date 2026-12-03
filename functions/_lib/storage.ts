@@ -164,23 +164,163 @@ export async function writeContentDoc<T = unknown>(
   return { ok: true, doc: nextDoc };
 }
 
-export const AUDIT_LOG_KEY = 'audit:log';
+export const AUDIT_LOG_KEY = 'audit:log'; // Legacy single-key array (read-only migration support)
+export const AUDIT_EVENT_PREFIX = 'audit:events:';
+export const AUDIT_RETENTION_SECONDS = 180 * 24 * 60 * 60; // 180 days automatic KV expiry
+const MAX_AUDIT_SCAN_KEYS = 500; // Bound memory & KV list work per query
+const REVERSE_TS_CEILING = 9_999_999_999_999;
 
+function buildAuditEventKey(nowMs: number, id: string): string {
+  const revTs = String(Math.max(0, REVERSE_TS_CEILING - nowMs)).padStart(13, '0');
+  return `${AUDIT_EVENT_PREFIX}${revTs}_${id}`;
+}
+
+/**
+ * Append an audit event to its own unique KV key (`audit:events:<revTs>_<id>`).
+ * Concurrent calls never overwrite each other and avoid KV's 1 write/sec per-key limit.
+ * Note: KV list() is eventually consistent globally (~up to 60s across PoPs) and
+ * non-transactional, so transient KV failures are caught non-fatally.
+ */
 export async function appendAuditLog(
   env: Env,
   entry: Omit<AuditLogEntry, 'id' | 'timestamp'>
 ): Promise<void> {
   try {
     const kv = requireKV(env);
+    const nowMs = Date.now();
+    const uniqueSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 12)
+        : `${Math.random().toString(36).slice(2, 8)}${Math.random().toString(36).slice(2, 8)}`;
+    const id = `audit-${nowMs}-${uniqueSuffix}`;
     const full: AuditLogEntry = {
-      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: new Date().toISOString(),
+      id,
+      timestamp: new Date(nowMs).toISOString(),
       ...entry,
     };
-    const existing = await kv.get(AUDIT_LOG_KEY, 'json');
-    const updated = [full, ...(Array.isArray(existing) ? existing : [])].slice(0, 250);
-    await kv.put(AUDIT_LOG_KEY, JSON.stringify(updated));
+    const key = buildAuditEventKey(nowMs, id);
+    const detailsTruncated = Boolean(full.details && full.details.length > 180);
+    await kv.put(key, JSON.stringify(full), {
+      expirationTtl: AUDIT_RETENTION_SECONDS,
+      metadata: {
+        id: full.id,
+        timestamp: full.timestamp,
+        actor: full.actor,
+        role: full.role,
+        action: full.action,
+        target: full.target,
+        ...(full.details ? { details: full.details.slice(0, 180) } : {}),
+        ...(detailsTruncated ? { detailsTruncated: true } : {}),
+      },
+    });
   } catch {
-    // Non-fatal audit write failure (e.g. KV 1 write/sec per-key limit)
+    // Non-fatal audit write failure
   }
+}
+
+export interface ReadAuditLogsOptions {
+  search?: string;
+  action?: string;
+  sort?: 'newest' | 'oldest';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ReadAuditLogsResult {
+  logs: AuditLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  actions: string[];
+}
+
+export async function readAuditLogs(
+  env: Env,
+  options: ReadAuditLogsOptions = {}
+): Promise<ReadAuditLogsResult> {
+  const kv = requireKV(env);
+  const page = Math.max(1, Math.floor(options.page ?? 1));
+  const pageSize = Math.min(250, Math.max(1, Math.floor(options.pageSize ?? 50)));
+  const sortOrder = options.sort === 'oldest' ? 'oldest' : 'newest';
+  const actionFilter = (options.action || '').trim();
+  const searchQuery = (options.search || '').trim().toLowerCase();
+
+  const [eventKeys, legacyRaw] = await Promise.all([
+    listAllKVKeys<Partial<AuditLogEntry> & { detailsTruncated?: boolean }>(
+      kv,
+      AUDIT_EVENT_PREFIX,
+      MAX_AUDIT_SCAN_KEYS
+    ),
+    kv.get(AUDIT_LOG_KEY, 'json').catch(() => null),
+  ]);
+
+  const byId = new Map<string, AuditLogEntry>();
+
+  const eventEntries = await Promise.all(
+    eventKeys.map(async (k) => {
+      const m = k.metadata;
+      if (m && m.id && m.timestamp && m.actor && m.role && m.action && m.target && !m.detailsTruncated) {
+        return {
+          id: m.id,
+          timestamp: m.timestamp,
+          actor: m.actor,
+          role: m.role,
+          action: m.action,
+          target: m.target,
+          ...(m.details ? { details: m.details } : {}),
+        } as AuditLogEntry;
+      }
+      try {
+        return (await kv.get(k.name, 'json')) as AuditLogEntry | null;
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  for (const item of eventEntries) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+
+  if (Array.isArray(legacyRaw)) {
+    for (const item of legacyRaw as AuditLogEntry[]) {
+      if (item && item.id && !byId.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  const allEntries = Array.from(byId.values());
+  const actions = Array.from(new Set(allEntries.map((e) => e.action))).sort();
+
+  let filtered = allEntries;
+  if (actionFilter && actionFilter !== 'all') {
+    filtered = filtered.filter((e) => e.action === actionFilter);
+  }
+  if (searchQuery) {
+    filtered = filtered.filter((e) =>
+      `${e.action} ${e.actor} ${e.role} ${e.target} ${e.details || ''}`.toLowerCase().includes(searchQuery)
+    );
+  }
+
+  filtered.sort((a, b) =>
+    sortOrder === 'oldest'
+      ? (a.timestamp || '').localeCompare(b.timestamp || '')
+      : (b.timestamp || '').localeCompare(a.timestamp || '')
+  );
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const logs = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  return {
+    logs,
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+    actions,
+  };
 }

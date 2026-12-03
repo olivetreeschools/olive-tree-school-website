@@ -40,7 +40,6 @@ export interface Env {
   OTS_CACHE?: KVNamespaceLike;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD_HASH?: string;
-  STAFF_ACCOUNTS_JSON?: string;
   AUTH_SECRET?: string;
   STORAGE_MODE?: string;
   CF_PAGES?: string;
@@ -48,7 +47,7 @@ export interface Env {
   MAX_PDF_BYTES?: string;
 }
 
-export type AdminRole = 'super_admin' | 'editor' | 'admissions_staff';
+export type AdminRole = 'admin';
 
 export interface SessionPayload {
   sub: string;

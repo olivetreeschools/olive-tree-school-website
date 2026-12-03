@@ -54,9 +54,7 @@ export async function findMediaReferences(env: Env): Promise<Map<string, string[
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   let kv;

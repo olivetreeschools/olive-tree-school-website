@@ -2,13 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search, X, ArrowRight, Loader2 } from 'lucide-react';
 import { SystemService, type GlobalSearchResult } from '../../services';
 import { ADMIN_NAV_ITEMS, type AdminSectionId } from './adminTypes';
-import type { AdminRole } from '../../types';
 
 interface GlobalSearchModalProps {
   open: boolean;
   onClose: () => void;
   onNavigate: (tab: AdminSectionId) => void;
-  userRole: AdminRole;
   isDark: boolean;
 }
 
@@ -24,7 +22,6 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   open,
   onClose,
   onNavigate,
-  userRole,
   isDark,
 }) => {
   const [query, setQuery] = useState('');
@@ -62,11 +59,10 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     const q = query.trim().toLowerCase();
     const sectionMatches: CombinedResult[] = ADMIN_NAV_ITEMS.filter(
       (item) =>
-        item.allowedRoles.includes(userRole) &&
-        (!q ||
-          item.label.toLowerCase().includes(q) ||
-          item.description.toLowerCase().includes(q) ||
-          item.group.toLowerCase().includes(q))
+        !q ||
+        item.label.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.group.toLowerCase().includes(q)
     )
       .slice(0, q ? 6 : 8)
       .map((item) => ({
@@ -86,7 +82,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     }));
 
     return [...sectionMatches, ...apiMatches];
-  }, [query, remoteResults, userRole]);
+  }, [query, remoteResults]);
 
   const activeIndex = Math.min(selectedIndex, Math.max(0, combinedResults.length - 1));
 

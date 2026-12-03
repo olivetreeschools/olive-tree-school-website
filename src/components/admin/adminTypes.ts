@@ -21,7 +21,6 @@ import {
   Settings,
   SearchCheck,
 } from 'lucide-react';
-import type { AdminRole } from '../../types';
 
 export type AdminSectionId =
   | 'overview'
@@ -57,7 +56,6 @@ export interface AdminNavItem {
   label: string;
   group: AdminGroupId;
   icon: React.FC<{ className?: string }>;
-  allowedRoles: AdminRole[];
   description: string;
 }
 
@@ -75,7 +73,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Dashboard',
     group: 'OVERVIEW',
     icon: LayoutDashboard,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
     description: 'Real-time KPIs, enquiry trends, recent activity, and quick actions.',
   },
   {
@@ -83,7 +80,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Homepage',
     group: 'WEBSITE MANAGEMENT',
     icon: Home,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Edit Hero admissions pill, subheadline, and primary calls-to-action.',
   },
   {
@@ -91,7 +87,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Announcements',
     group: 'WEBSITE MANAGEMENT',
     icon: Megaphone,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Manage scrolling TopBar announcements in English, Tamil, and Urdu.',
   },
   {
@@ -99,7 +94,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Notice Board',
     group: 'WEBSITE MANAGEMENT',
     icon: BellRing,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Publish, schedule, expire, archive, and attach PDFs to circulars.',
   },
   {
@@ -107,7 +101,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Gallery',
     group: 'WEBSITE MANAGEMENT',
     icon: Images,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Upload campus photos, edit trilingual captions, reorder, and feature.',
   },
   {
@@ -115,7 +108,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'FAQs',
     group: 'WEBSITE MANAGEMENT',
     icon: HelpCircle,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Manage parent questions and admissions assistance copy across 3 languages.',
   },
   {
@@ -123,7 +115,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Curriculum',
     group: 'WEBSITE MANAGEMENT',
     icon: BookOpen,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Edit academic curriculum headings and descriptions in EN, TA, and UR.',
   },
   {
@@ -131,7 +122,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Grades',
     group: 'WEBSITE MANAGEMENT',
     icon: GraduationCap,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Update Pre-KG, LKG, UKG, and Primary grade descriptions.',
   },
   {
@@ -139,7 +129,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Islamic Education',
     group: 'WEBSITE MANAGEMENT',
     icon: Sun,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Manage Islamic Tarbiyah titles and descriptions independently.',
   },
   {
@@ -147,7 +136,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Translations',
     group: 'WEBSITE MANAGEMENT',
     icon: Languages,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Customize navigation and UI labels independently per language.',
   },
   {
@@ -155,7 +143,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'SEO Management',
     group: 'WEBSITE MANAGEMENT',
     icon: SearchCheck,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Configure search metadata, social Open Graph cards, sitemap, robots, and JSON-LD.',
   },
   {
@@ -163,7 +150,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Academic Year & Brochure',
     group: 'WEBSITE MANAGEMENT',
     icon: FileText,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Update admission year, excellence badge, and official PDF brochure.',
   },
   {
@@ -171,7 +157,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Contact Information',
     group: 'WEBSITE MANAGEMENT',
     icon: Phone,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Manage school phones, WhatsApp desk, email, office hours, and address.',
   },
   {
@@ -179,7 +164,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Admission Enquiries',
     group: 'ADMISSIONS',
     icon: ClipboardList,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
     description: 'Search, filter, update status, record follow-ups, and export CSV.',
   },
   {
@@ -187,7 +171,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Campus Visits',
     group: 'ADMISSIONS',
     icon: CalendarCheck,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
     description: 'Manage parent campus tour requests, dates, notes, and CSV exports.',
   },
   {
@@ -195,7 +178,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Media Library',
     group: 'MEDIA',
     icon: FolderOpen,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Centralized KV asset browser with usage checks and safe deletion.',
   },
   {
@@ -203,7 +185,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Activity Logs',
     group: 'SYSTEM',
     icon: Activity,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
     description: 'Searchable audit trail of logins, edits, uploads, and restorations.',
   },
   {
@@ -211,7 +192,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Backup & Restore',
     group: 'SYSTEM',
     icon: DatabaseBackup,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Create KV snapshots, inspect sections, download, import, and restore.',
   },
   {
@@ -219,7 +199,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Revision History',
     group: 'SYSTEM',
     icon: History,
-    allowedRoles: ['super_admin', 'editor'],
     description: 'Filter past section snapshots, preview old JSON, and restore safely.',
   },
   {
@@ -227,7 +206,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: 'Website Settings',
     group: 'SYSTEM',
     icon: Settings,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
     description: 'System health monitor, storage diagnostics, and guarded defaults reset.',
   },
 ];

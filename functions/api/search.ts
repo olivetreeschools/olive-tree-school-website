@@ -13,9 +13,7 @@ interface SearchResultItem {
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   let kv;
@@ -32,11 +30,8 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   }
 
   const results: SearchResultItem[] = [];
-  const role = auth.session.role;
-  const canViewContent = role === 'super_admin' || role === 'editor';
-  const canViewEnquiries = role === 'super_admin' || role === 'editor' || role === 'admissions_staff';
 
-  if (canViewContent) {
+  {
     try {
       const noticesDoc = await readContentDoc<Array<{ id: string; titleEn?: string; category?: string; contentEn?: string }>>(env, 'notices');
       for (const n of noticesDoc?.data || []) {
@@ -109,7 +104,7 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     }
   }
 
-  if (canViewEnquiries) {
+  {
     try {
       const listed = await listAllKVKeys(kv, 'enquiries:', 150);
       for (const meta of listed) {

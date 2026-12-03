@@ -1,12 +1,10 @@
-import type { AuditLogEntry, PagesContextLike } from '../_lib/types.ts';
+import type { PagesContextLike } from '../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { AUDIT_LOG_KEY, getStorageMode, listAllKVKeys } from '../_lib/storage.ts';
+import { getStorageMode, listAllKVKeys, readAuditLogs } from '../_lib/storage.ts';
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   const storageMode = getStorageMode(env);
@@ -33,8 +31,8 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
           }
         }
       }
-      const logs = await env.OTS_KV.get(AUDIT_LOG_KEY, 'json');
-      recentAuditCount = Array.isArray(logs) ? (logs as AuditLogEntry[]).length : 0;
+      const auditSummary = await readAuditLogs(env, { page: 1, pageSize: 1 });
+      recentAuditCount = auditSummary.total;
     } catch (err: any) {
       storageError = err?.message || 'Storage health check failed.';
     }

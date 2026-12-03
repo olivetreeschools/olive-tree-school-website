@@ -1,12 +1,10 @@
-import type { AuditLogEntry, PagesContextLike } from '../_lib/types.ts';
+import type { PagesContextLike } from '../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { AUDIT_LOG_KEY, getStorageMode, requireKV } from '../_lib/storage.ts';
+import { getStorageMode, readAuditLogs } from '../_lib/storage.ts';
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   const storageMode = getStorageMode(env);
@@ -17,12 +15,24 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     );
   }
 
-  const kv = requireKV(env);
-  const logs = await kv.get(AUDIT_LOG_KEY, 'json');
+  const url = new URL(request.url);
+  const search = url.searchParams.get('search') || url.searchParams.get('q') || '';
+  const action = url.searchParams.get('action') || 'all';
+  const sort = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
+  const page = Number(url.searchParams.get('page') || 1);
+  const pageSize = Number(url.searchParams.get('pageSize') || 50);
+
+  const result = await readAuditLogs(env, {
+    search,
+    action,
+    sort,
+    page: Number.isFinite(page) ? page : 1,
+    pageSize: Number.isFinite(pageSize) ? pageSize : 50,
+  });
 
   return jsonResponse({
     success: true,
     storageMode,
-    logs: Array.isArray(logs) ? (logs as AuditLogEntry[]) : [],
+    ...result,
   });
 }

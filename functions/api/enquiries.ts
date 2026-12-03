@@ -1,5 +1,6 @@
 import type { PagesContextLike } from '../_lib/types.ts';
-import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
+import { getClientIp, jsonResponse, requireAdmin } from '../_lib/auth.ts';
+import { checkRateLimit, recordRateLimitHit } from '../_lib/rateLimit.ts';
 import { appendAuditLog, listAllKVKeys, requireKV } from '../_lib/storage.ts';
 
 export type EnquiryStatus =
@@ -40,6 +41,9 @@ function csvEscape(val: string): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+const ENQUIRY_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 10 * 60 }; // 5 submissions / 10 minutes
+const URL_IN_TEXT_RE = /(?:https?:\/\/|www\.)/i;
+
 export async function onRequestPost(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
   let kv;
@@ -56,23 +60,69 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     return jsonResponse({ success: false, error: 'Invalid JSON payload.' }, 400);
   }
 
+  // Honeypot trap for automated bots
+  for (const trapField of ['website', 'honeypot', 'company']) {
+    if (typeof body[trapField] === 'string' && body[trapField].trim().length > 0) {
+      return jsonResponse(
+        { success: false, code: 'INVALID_SUBMISSION', error: 'Invalid enquiry submission.' },
+        400
+      );
+    }
+  }
+
+  const ip = getClientIp(request);
+  const rate = await checkRateLimit(env, 'enquiry', ip, ENQUIRY_RATE_LIMIT);
+  if (!rate.allowed) {
+    return jsonResponse(
+      {
+        success: false,
+        code: 'RATE_LIMITED',
+        error: `Too many enquiry submissions from your network. Please wait ${rate.retryAfterSec}s or contact the school via WhatsApp.`,
+      },
+      429,
+      { 'Retry-After': String(rate.retryAfterSec || ENQUIRY_RATE_LIMIT.windowSeconds) }
+    );
+  }
+
+  if (body.type !== undefined && body.type !== 'admission' && body.type !== 'visit') {
+    return jsonResponse({ success: false, error: 'Invalid enquiry type.' }, 400);
+  }
+
   const type = body.type === 'visit' ? 'visit' : 'admission';
   const parentName = cleanStr(body.parentName, 100);
+  const studentName = type === 'admission' ? cleanStr(body.studentName, 100) : undefined;
   const phone = cleanStr(body.phone, 30);
+  const digits = phone.replace(/\D/g, '');
 
-  if (!parentName || phone.replace(/\D/g, '').length < 10) {
+  if (parentName.length < 2 || URL_IN_TEXT_RE.test(parentName)) {
+    return jsonResponse(
+      { success: false, error: 'Please enter a valid parent/guardian name.' },
+      400
+    );
+  }
+
+  if (type === 'admission' && (!studentName || studentName.length < 2 || URL_IN_TEXT_RE.test(studentName))) {
+    return jsonResponse(
+      { success: false, error: 'Please enter a valid student name.' },
+      400
+    );
+  }
+
+  if (digits.length < 10 || digits.length > 15 || /^(\d)\1{9,}$/.test(digits)) {
     return jsonResponse(
       { success: false, error: 'Parent name and valid 10-digit phone are required.' },
       400
     );
   }
 
+  await recordRateLimitHit(env, 'enquiry', ip, ENQUIRY_RATE_LIMIT);
+
   const now = new Date().toISOString();
   const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const record: EnquiryRecord = {
     id,
     type,
-    studentName: type === 'admission' ? cleanStr(body.studentName, 100) : undefined,
+    studentName,
     age: type === 'admission' ? cleanStr(body.age, 40) : undefined,
     grade: type === 'admission' ? cleanStr(body.grade, 40) : undefined,
     academicYear: type === 'admission' ? cleanStr(body.academicYear, 25) : undefined,
@@ -96,9 +146,7 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   let kv;
@@ -214,7 +262,6 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
     requireCsrf: true,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
   });
   if (!auth.ok) return auth.response;
 
@@ -298,7 +345,6 @@ export async function onRequestDelete(context: PagesContextLike): Promise<Respon
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
     requireCsrf: true,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
   });
   if (!auth.ok) return auth.response;
 

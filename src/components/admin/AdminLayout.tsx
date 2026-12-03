@@ -44,7 +44,6 @@ export const AdminLayout: React.FC = () => {
   const [editorDirty, setEditorDirty] = useState(false);
 
   const isDark = adminTheme === 'dark';
-  const role = adminUser?.role || 'super_admin';
 
   const toggleTheme = () => {
     const next = adminTheme === 'light' ? 'dark' : 'light';
@@ -77,8 +76,7 @@ export const AdminLayout: React.FC = () => {
 
   const visibleItems = ADMIN_NAV_ITEMS.filter(
     (item) =>
-      item.allowedRoles.includes(role) &&
-      (!navSearch.trim() || item.label.toLowerCase().includes(navSearch.trim().toLowerCase()))
+      !navSearch.trim() || item.label.toLowerCase().includes(navSearch.trim().toLowerCase())
   );
 
   const activeMeta = ADMIN_NAV_ITEMS.find((i) => i.id === activeTab) || ADMIN_NAV_ITEMS[0];
@@ -375,7 +373,6 @@ export const AdminLayout: React.FC = () => {
         open={searchModalOpen}
         onClose={() => setSearchModalOpen(false)}
         onNavigate={handleNavigate}
-        userRole={role}
         isDark={isDark}
       />
     </div>

@@ -100,7 +100,6 @@ export async function onRequestDelete(context: PagesContextLike): Promise<Respon
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
     requireCsrf: true,
-    allowedRoles: ['super_admin', 'editor'],
   });
   if (!auth.ok) return auth.response;
 
