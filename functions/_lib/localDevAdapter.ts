@@ -12,6 +12,7 @@ import { KV_MAX_VALUE_BYTES } from './storage.ts';
 import * as authLogin from '../api/auth/login.ts';
 import * as authLogout from '../api/auth/logout.ts';
 import * as authSession from '../api/auth/session.ts';
+import * as authDiag from '../api/auth/diag.ts';
 import * as contentSection from '../api/content/[section].ts';
 import * as mediaList from '../api/media/list.ts';
 import * as mediaUpload from '../api/media/upload.ts';
@@ -257,6 +258,7 @@ export async function dispatchLocalPagesFunction(
   if (pathname === '/api/auth/login' && method === 'POST') return authLogin.onRequestPost(ctx());
   if (pathname === '/api/auth/logout' && method === 'POST') return authLogout.onRequestPost(ctx());
   if (pathname === '/api/auth/session' && method === 'GET') return authSession.onRequestGet(ctx());
+  if (pathname === '/api/auth/diag' && method === 'GET') return authDiag.onRequestGet(ctx());
 
   if (pathname.startsWith('/api/content/')) {
     const section = pathname.slice('/api/content/'.length);
