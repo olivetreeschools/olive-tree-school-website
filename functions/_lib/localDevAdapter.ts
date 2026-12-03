@@ -1,6 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Env, PagesContextLike, R2BucketLike, R2ListResultLike, R2ObjectBodyLike, R2PutOptionsLike } from './types.ts';
+import type {
+  Env,
+  KVListKeyLike,
+  KVListResultLike,
+  KVNamespaceLike,
+  KVPutOptionsLike,
+  PagesContextLike,
+} from './types.ts';
+import { KV_MAX_VALUE_BYTES } from './storage.ts';
 import * as authLogin from '../api/auth/login.ts';
 import * as authLogout from '../api/auth/logout.ts';
 import * as authSession from '../api/auth/session.ts';
@@ -16,11 +24,11 @@ import * as search from '../api/search.ts';
 import * as staff from '../api/staff.ts';
 
 /**
- * Local file-backed R2-compatible bucket for development (`npm run dev`).
- * Persists objects to `.wrangler-local-r2/` (gitignored) so local dev never
- * pretends to save to production Cloudflare R2.
+ * Local file-backed Workers KV-compatible namespace for development (`npm run dev`).
+ * Persists keys to `.wrangler-local-kv/` (gitignored) so local dev never
+ * touches production Cloudflare Workers KV.
  */
-export class LocalFileR2Bucket implements R2BucketLike {
+export class LocalFileKVNamespace implements KVNamespaceLike {
   private readonly baseDir: string;
 
   constructor(baseDir: string) {
@@ -29,58 +37,91 @@ export class LocalFileR2Bucket implements R2BucketLike {
   }
 
   private resolveSafe(key: string): string {
-    const normalized = key.replace(/\\/g, '/').replace(/^\/+/, '');
-    const full = path.resolve(this.baseDir, normalized);
+    if (!key || key.length > 512) {
+      throw new Error('Invalid KV key');
+    }
+    const segments = key.replace(/\\/g, '/').split('/').filter(Boolean);
+    if (segments.length === 0 || segments.some((s) => s === '.' || s === '..')) {
+      throw new Error('Invalid KV key path');
+    }
+    const encoded = segments.map((s) => encodeURIComponent(s));
+    const full = path.resolve(this.baseDir, ...encoded);
     if (!full.startsWith(path.resolve(this.baseDir))) {
-      throw new Error('Invalid R2 key path');
+      throw new Error('Invalid KV key path');
     }
     return full;
   }
 
-  async get(key: string): Promise<R2ObjectBodyLike | null> {
-    const filePath = this.resolveSafe(key);
-    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+  private readMeta(filePath: string): { metadata?: Record<string, unknown>; expiresAt?: number } | null {
+    const metaPath = `${filePath}.otskvmeta.json`;
+    if (!fs.existsSync(metaPath)) return null;
+    try {
+      return JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    } catch {
       return null;
     }
-    const buf = fs.readFileSync(filePath);
-    const metaPath = `${filePath}.otsmeta.json`;
-    let httpMetadata: { contentType?: string; cacheControl?: string } | undefined;
-    if (fs.existsSync(metaPath)) {
-      try {
-        httpMetadata = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-      } catch {
-        // Ignore metadata parse error
-      }
+  }
+
+  private isExpired(meta: { expiresAt?: number } | null): boolean {
+    return Boolean(meta?.expiresAt && Date.now() >= meta.expiresAt);
+  }
+
+  async getWithMetadata<M = Record<string, unknown>>(
+    key: string,
+    type: 'text' | 'json' | 'arrayBuffer' | 'stream' = 'text'
+  ): Promise<{ value: any; metadata: M | null }> {
+    const filePath = this.resolveSafe(key);
+    if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      return { value: null, metadata: null };
     }
-    return {
-      httpMetadata,
-      size: buf.byteLength,
-      async arrayBuffer() {
-        return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-      },
-      async text() {
-        return buf.toString('utf8');
-      },
-      async json<T = unknown>() {
-        return JSON.parse(buf.toString('utf8')) as T;
-      },
-    };
+    const meta = this.readMeta(filePath);
+    if (this.isExpired(meta)) {
+      await this.delete(key);
+      return { value: null, metadata: null };
+    }
+    const buf = fs.readFileSync(filePath);
+    const metadata = (meta?.metadata ?? null) as M | null;
+    if (type === 'arrayBuffer') {
+      return {
+        value: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
+        metadata,
+      };
+    }
+    if (type === 'stream') {
+      return {
+        value: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(buf));
+            controller.close();
+          },
+        }),
+        metadata,
+      };
+    }
+    if (type === 'json') {
+      return { value: JSON.parse(buf.toString('utf8')), metadata };
+    }
+    return { value: buf.toString('utf8'), metadata };
+  }
+
+  async get(key: string, type: 'text' | 'json' | 'arrayBuffer' | 'stream' = 'text'): Promise<any> {
+    const res = await this.getWithMetadata(key, type);
+    return res.value;
   }
 
   async put(
     key: string,
-    value: string | ArrayBuffer | Uint8Array | ReadableStream,
-    options?: R2PutOptionsLike
+    value: string | ArrayBuffer | ArrayBufferView | ReadableStream,
+    options?: KVPutOptionsLike
   ): Promise<void> {
     const filePath = this.resolveSafe(key);
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     let data: Buffer;
     if (typeof value === 'string') {
       data = Buffer.from(value, 'utf8');
     } else if (value instanceof ArrayBuffer) {
       data = Buffer.from(new Uint8Array(value));
-    } else if (value instanceof Uint8Array) {
-      data = Buffer.from(value);
+    } else if (ArrayBuffer.isView(value)) {
+      data = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
     } else {
       const reader = value.getReader();
       const chunks: Uint8Array[] = [];
@@ -91,40 +132,68 @@ export class LocalFileR2Bucket implements R2BucketLike {
       }
       data = Buffer.concat(chunks.map((c) => Buffer.from(c)));
     }
+
+    if (data.byteLength > KV_MAX_VALUE_BYTES) {
+      throw new Error(`KV value exceeds maximum allowed size (${KV_MAX_VALUE_BYTES} bytes).`);
+    }
+
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, data);
-    if (options?.httpMetadata) {
-      fs.writeFileSync(`${filePath}.otsmeta.json`, JSON.stringify(options.httpMetadata), 'utf8');
+
+    const expiresAt =
+      typeof options?.expiration === 'number'
+        ? options.expiration * 1000
+        : typeof options?.expirationTtl === 'number'
+        ? Date.now() + options.expirationTtl * 1000
+        : undefined;
+
+    if (options?.metadata || expiresAt) {
+      fs.writeFileSync(
+        `${filePath}.otskvmeta.json`,
+        JSON.stringify({ metadata: options?.metadata, expiresAt }),
+        'utf8'
+      );
+    } else if (fs.existsSync(`${filePath}.otskvmeta.json`)) {
+      fs.unlinkSync(`${filePath}.otskvmeta.json`);
     }
   }
 
-  async delete(key: string | string[]): Promise<void> {
-    const keys = Array.isArray(key) ? key : [key];
-    for (const k of keys) {
-      const filePath = this.resolveSafe(k);
-      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-      if (fs.existsSync(`${filePath}.otsmeta.json`)) fs.unlinkSync(`${filePath}.otsmeta.json`);
-    }
+  async delete(key: string): Promise<void> {
+    const filePath = this.resolveSafe(key);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    if (fs.existsSync(`${filePath}.otskvmeta.json`)) fs.unlinkSync(`${filePath}.otskvmeta.json`);
   }
 
-  async list(options?: { prefix?: string; limit?: number }): Promise<R2ListResultLike> {
-    const prefix = (options?.prefix || '').replace(/\\/g, '/').replace(/^\/+/, '');
-    const limit = options?.limit ?? 1000;
-    const objects: R2ListResultLike['objects'] = [];
+  async list<M = Record<string, unknown>>(options?: {
+    prefix?: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<KVListResultLike<M>> {
+    const prefix = options?.prefix || '';
+    const limit = Math.min(1000, Math.max(1, options?.limit ?? 1000));
+    const offset = options?.cursor ? Math.max(0, Number(options.cursor) || 0) : 0;
+    const allKeys: Array<KVListKeyLike<M>> = [];
 
     const walk = (dir: string) => {
-      if (!fs.existsSync(dir) || objects.length >= limit) return;
+      if (!fs.existsSync(dir)) return;
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
           walk(full);
-        } else if (!entry.name.endsWith('.otsmeta.json')) {
-          const rel = path.relative(this.baseDir, full).replace(/\\/g, '/');
-          if (!prefix || rel.startsWith(prefix)) {
-            const stat = fs.statSync(full);
-            objects.push({
-              key: rel,
-              size: stat.size,
-              uploaded: stat.mtime,
+        } else if (!entry.name.endsWith('.otskvmeta.json')) {
+          const relParts = path.relative(this.baseDir, full).split(path.sep);
+          const decodedKey = relParts.map((p) => decodeURIComponent(p)).join('/');
+          if (!prefix || decodedKey.startsWith(prefix)) {
+            const meta = this.readMeta(full);
+            if (this.isExpired(meta)) {
+              fs.unlinkSync(full);
+              if (fs.existsSync(`${full}.otskvmeta.json`)) fs.unlinkSync(`${full}.otskvmeta.json`);
+              continue;
+            }
+            allKeys.push({
+              name: decodedKey,
+              expiration: meta?.expiresAt ? Math.floor(meta.expiresAt / 1000) : undefined,
+              metadata: meta?.metadata as M | undefined,
             });
           }
         }
@@ -132,7 +201,15 @@ export class LocalFileR2Bucket implements R2BucketLike {
     };
 
     walk(this.baseDir);
-    return { objects: objects.slice(0, limit), truncated: false };
+    allKeys.sort((a, b) => a.name.localeCompare(b.name));
+    const slice = allKeys.slice(offset, offset + limit);
+    const nextOffset = offset + slice.length;
+    const list_complete = nextOffset >= allKeys.length;
+    return {
+      keys: slice,
+      list_complete,
+      cursor: list_complete ? undefined : String(nextOffset),
+    };
   }
 }
 
@@ -155,12 +232,12 @@ export function loadDevVars(rootDir: string): Record<string, string> {
 export function createLocalDevEnv(rootDir: string): Env {
   const devVars = loadDevVars(rootDir);
   return {
-    OTS_BUCKET: new LocalFileR2Bucket(path.join(rootDir, '.wrangler-local-r2')),
+    OTS_KV: new LocalFileKVNamespace(path.join(rootDir, '.wrangler-local-kv')),
     ADMIN_USERNAME: devVars.ADMIN_USERNAME || process.env.ADMIN_USERNAME,
     ADMIN_PASSWORD_HASH: devVars.ADMIN_PASSWORD_HASH || process.env.ADMIN_PASSWORD_HASH,
     STAFF_ACCOUNTS_JSON: devVars.STAFF_ACCOUNTS_JSON || process.env.STAFF_ACCOUNTS_JSON,
     AUTH_SECRET: devVars.AUTH_SECRET || process.env.AUTH_SECRET,
-    STORAGE_MODE: 'local-dev-r2',
+    STORAGE_MODE: 'local-dev-kv',
   };
 }
 

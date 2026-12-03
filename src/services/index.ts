@@ -330,7 +330,7 @@ export const BackupService = {
 export interface HealthStatus {
   storageMode: StorageMode;
   isProductionCloudflare: boolean;
-  r2Connected: boolean;
+  kvConnected?: boolean;
   kvConfigured: boolean;
   authConfigured: boolean;
   lastBackupAt: string | null;

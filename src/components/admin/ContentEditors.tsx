@@ -130,7 +130,7 @@ export const ContentEditors: React.FC<ContentEditorsProps> = ({
     setLangDataMap(buildInitialLangMap());
     setIsDirty(false);
     setConfirmDiscardOpen(false);
-    setStatusMsg({ type: 'ok', text: 'Reverted to last saved R2 state.' });
+    setStatusMsg({ type: 'ok', text: 'Reverted to last saved KV state.' });
   };
 
   const handleDiscard = () => {
@@ -156,14 +156,14 @@ export const ContentEditors: React.FC<ContentEditorsProps> = ({
         data: mode === 'published' ? (partialData as any) : undefined,
         draftData: mode === 'draft' ? (partialData as any) : undefined,
         status: mode,
-        expectedVersion: sectionVersions[targetSection],
+        expectedVersion: sectionVersions[targetSection] ?? 0,
       });
       await refreshPublicContent();
       setIsDirty(false);
       setLastSavedAt(res.doc?.updatedAt || new Date().toISOString());
       setStatusMsg({
         type: 'ok',
-        text: mode === 'published' ? 'Published live to Cloudflare R2.' : 'Saved as unpublished draft.',
+        text: mode === 'published' ? 'Published live to Cloudflare KV.' : 'Saved as unpublished draft.',
       });
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Failed to save.' });
@@ -191,7 +191,7 @@ export const ContentEditors: React.FC<ContentEditorsProps> = ({
         data: mode === 'published' ? langDataMap : undefined,
         draftData: mode === 'draft' ? langDataMap : undefined,
         status: mode,
-        expectedVersion: sectionVersions[secKey],
+        expectedVersion: sectionVersions[secKey] ?? 0,
       });
       await refreshPublicContent();
       setIsDirty(false);
@@ -837,7 +837,7 @@ export const ContentEditors: React.FC<ContentEditorsProps> = ({
       <ConfirmDialog
         open={confirmDiscardOpen}
         title="Discard Unsaved Changes?"
-        message="This will revert your unsaved edits in this section back to the last saved R2 state."
+        message="This will revert your unsaved edits in this section back to the last saved KV state."
         confirmLabel="Discard Changes"
         isDark={isDark}
         onConfirm={applyDiscard}

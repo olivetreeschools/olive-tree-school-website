@@ -143,7 +143,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
         data: mode === 'published' ? seoForm : undefined,
         draftData: mode === 'draft' ? seoForm : undefined,
         status: mode,
-        expectedVersion: sectionVersions.seo,
+        expectedVersion: sectionVersions.seo ?? 0,
       });
       await refreshPublicContent();
       setIsDirty(false);

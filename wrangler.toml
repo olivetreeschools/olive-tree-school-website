@@ -1,18 +1,23 @@
-# Cloudflare Pages + Functions + R2 Configuration
-# Run locally with: npx wrangler pages dev dist --r2 OTS_BUCKET
-# (or `npm run dev` which uses the local file-backed R2 adapter in .wrangler-local-r2/)
+# Cloudflare Pages + Functions + Workers KV Configuration
+# Run locally with: npx wrangler pages dev dist --kv OTS_KV
+# (or `npm run dev` which uses the local file-backed KV adapter in .wrangler-local-kv/)
 
 name = "olive-tree-school"
 compatibility_date = "2025-05-01"
 pages_build_output_dir = "dist"
 
-[[r2_buckets]]
-binding = "OTS_BUCKET"
-bucket_name = "olive-tree-school-storage"
-preview_bucket_name = "olive-tree-school-storage-preview"
+# Local dev / default KV binding (uses preview_id in `wrangler pages dev`)
+[[kv_namespaces]]
+binding = "OTS_KV"
+id = "aaec7735e7e24bf2b95cab120f5bbd2b"
+preview_id = "33be26b6724140998e6abf018e5ceaa7"
 
-# Optional caching layer only (R2 remains the permanent source of truth):
-# [[kv_namespaces]]
-# binding = "OTS_CACHE"
-# id = "<REPLACE_WITH_KV_NAMESPACE_ID>"
+# Explicit Cloudflare Pages Production environment binding (olive-tree-school-content-prod)
+[[env.production.kv_namespaces]]
+binding = "OTS_KV"
+id = "aaec7735e7e24bf2b95cab120f5bbd2b"
 
+# Explicit Cloudflare Pages Preview environment binding (olive-tree-school-content-preview)
+[[env.preview.kv_namespaces]]
+binding = "OTS_KV"
+id = "33be26b6724140998e6abf018e5ceaa7"

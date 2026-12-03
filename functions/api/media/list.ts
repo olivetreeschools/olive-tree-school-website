@@ -1,6 +1,18 @@
 import type { Env, PagesContextLike } from '../../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../../_lib/auth.ts';
-import { readContentDoc, requireBucket } from '../../_lib/storage.ts';
+import { listAllKVKeys, readContentDoc, requireKV } from '../../_lib/storage.ts';
+
+interface StoredMediaMetadata {
+  key?: string;
+  mediaId?: string;
+  url?: string;
+  folder?: string;
+  name?: string;
+  originalName?: string;
+  contentType?: string;
+  size?: number;
+  uploaded?: string;
+}
 
 export async function findMediaReferences(env: Env): Promise<Map<string, string[]>> {
   const refs = new Map<string, string[]>();
@@ -47,39 +59,45 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const url = new URL(request.url);
   const folderFilter = (url.searchParams.get('folder') || '').trim();
-  const prefix = folderFilter && folderFilter !== 'all' ? `media/${folderFilter}/` : 'media/';
+  const folderPrefix = folderFilter && folderFilter !== 'all' ? `${folderFilter}/` : '';
 
-  const listed = await bucket.list({ prefix, limit: 500 });
-  const refs = await findMediaReferences(env);
+  const [imageKeys, fileKeys, refs] = await Promise.all([
+    listAllKVKeys<StoredMediaMetadata>(kv, `media:images/${folderPrefix}`, 500),
+    listAllKVKeys<StoredMediaMetadata>(kv, `media:files/${folderPrefix}`, 500),
+    findMediaReferences(env),
+  ]);
 
+  const allEntries = [...imageKeys, ...fileKeys];
   const items = await Promise.all(
-    listed.objects.map(async (obj) => {
-      const publicUrl = `/api/media/${obj.key.replace(/^media\//, '')}`;
-      const parts = obj.key.split('/');
-      const folder = parts[1] || 'gallery';
-      const name = parts.slice(2).join('/') || obj.key;
-      let contentType = obj.httpMetadata?.contentType || '';
-      if (!contentType) {
-        const metaObj = await bucket.get(obj.key);
-        contentType = metaObj?.httpMetadata?.contentType || 'application/octet-stream';
+    allEntries.map(async (entry) => {
+      const relPath = entry.name.replace(/^media:(?:images|files)\//, '');
+      let meta = entry.metadata;
+      if (!meta) {
+        meta = (await kv.get(`media:metadata/${relPath}`, 'json')) as StoredMediaMetadata | undefined;
       }
+      const parts = relPath.split('/');
+      const folder = meta?.folder || parts[0] || 'gallery';
+      const name = meta?.name || parts.slice(1).join('/') || relPath;
+      const publicUrl = meta?.url || `/api/media/${relPath}`;
+
       return {
-        key: obj.key,
+        key: entry.name,
         url: publicUrl,
         folder,
         name,
-        size: obj.size,
-        uploaded: obj.uploaded instanceof Date ? obj.uploaded.toISOString() : String(obj.uploaded),
-        contentType,
+        originalName: meta?.originalName || name,
+        size: meta?.size || 0,
+        uploaded: meta?.uploaded || new Date(0).toISOString(),
+        contentType: meta?.contentType || 'application/octet-stream',
         referencedBy: refs.get(publicUrl) || [],
       };
     })
@@ -89,4 +107,3 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
 
   return jsonResponse({ success: true, items });
 }
-

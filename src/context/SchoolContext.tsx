@@ -333,7 +333,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (gradeOv) langOverrides.grades = gradeOv;
 
     const trOv = publishedOverrides.translations?.[language];
-    const mergedWithTranslations = trOv ? deepMerge(base, trOv) : base;
+    const normalizedTrOv = trOv && !trOv.nav ? { nav: trOv } : trOv;
+    const mergedWithTranslations = normalizedTrOv ? deepMerge(base, normalizedTrOv) : base;
 
     return deepMerge(mergedWithTranslations, langOverrides);
   }, [language, siteConfig, publishedOverrides]);
@@ -350,7 +351,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await SiteConfigService.save({
         data: updated,
         status: 'published',
-        expectedVersion: sectionVersions.siteConfig,
+        expectedVersion: sectionVersions.siteConfig ?? 0,
       });
       if (res.success && res.doc) {
         setSiteConfig(res.doc.data);
@@ -369,7 +370,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await NoticeService.save({
         data: updatedList,
         status: 'published',
-        expectedVersion: sectionVersions.notices,
+        expectedVersion: sectionVersions.notices ?? 0,
       });
       if (res.doc) {
         setSectionVersions((prev) => ({ ...prev, notices: res.doc.version }));
@@ -408,7 +409,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await GalleryService.save({
         data: updatedList,
         status: 'published',
-        expectedVersion: sectionVersions.gallery,
+        expectedVersion: sectionVersions.gallery ?? 0,
       });
       if (res.doc) {
         setSectionVersions((prev) => ({ ...prev, gallery: res.doc.version }));

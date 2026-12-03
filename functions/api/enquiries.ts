@@ -1,6 +1,6 @@
 import type { PagesContextLike } from '../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { appendAuditLog, requireBucket } from '../_lib/storage.ts';
+import { appendAuditLog, listAllKVKeys, requireKV } from '../_lib/storage.ts';
 
 export type EnquiryStatus =
   | 'new'
@@ -42,11 +42,11 @@ function csvEscape(val: string): string {
 
 export async function onRequestPost(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   let body: Record<string, unknown>;
@@ -86,9 +86,9 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     updatedAt: now,
   };
 
-  const key = `enquiries/${type}/${id}.json`;
-  await bucket.put(key, JSON.stringify(record, null, 2), {
-    httpMetadata: { contentType: 'application/json' },
+  const key = `enquiries:${type}:${id}`;
+  await kv.put(key, JSON.stringify(record), {
+    metadata: { type, status: 'new', createdAt: now },
   });
 
   return jsonResponse({ success: true, id: record.id }, 201);
@@ -101,11 +101,11 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const url = new URL(request.url);
@@ -121,22 +121,20 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
 
   const prefix =
     typeFilter === 'admission' || typeFilter === 'visit'
-      ? `enquiries/${typeFilter}/`
-      : 'enquiries/';
+      ? `enquiries:${typeFilter}:`
+      : 'enquiries:';
 
-  const listed = await bucket.list({ prefix, limit: 500 });
-  let records: EnquiryRecord[] = [];
-
-  for (const objMeta of listed.objects) {
-    const obj = await bucket.get(objMeta.key);
-    if (obj) {
+  const keys = await listAllKVKeys(kv, prefix, 500);
+  const fetched = await Promise.all(
+    keys.map(async (k) => {
       try {
-        records.push(await obj.json<EnquiryRecord>());
+        return (await kv.get(k.name, 'json')) as EnquiryRecord | null;
       } catch {
-        // Skip malformed record
+        return null;
       }
-    }
-  }
+    })
+  );
+  let records: EnquiryRecord[] = fetched.filter((r): r is EnquiryRecord => Boolean(r));
 
   if (statusFilter && statusFilter !== 'all') {
     records = records.filter((r) => r.status === statusFilter);
@@ -220,11 +218,11 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   let body: {
@@ -258,10 +256,9 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   const updatedRecords: EnquiryRecord[] = [];
 
   for (const targetId of targetIds) {
-    const key = `enquiries/${body.type}/${targetId}.json`;
-    const obj = await bucket.get(key);
-    if (!obj) continue;
-    const existing = await obj.json<EnquiryRecord>();
+    const key = `enquiries:${body.type}:${targetId}`;
+    const existing = (await kv.get(key, 'json')) as EnquiryRecord | null;
+    if (!existing) continue;
     const updated: EnquiryRecord = {
       ...existing,
       status: body.status && validStatuses.has(body.status) ? body.status : existing.status,
@@ -272,8 +269,8 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
           : existing.followUpDate,
       updatedAt: new Date().toISOString(),
     };
-    await bucket.put(key, JSON.stringify(updated, null, 2), {
-      httpMetadata: { contentType: 'application/json' },
+    await kv.put(key, JSON.stringify(updated), {
+      metadata: { type: body.type, status: updated.status, createdAt: updated.createdAt },
     });
     updatedRecords.push(updated);
   }
@@ -296,4 +293,3 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
     updatedCount: updatedRecords.length,
   });
 }
-

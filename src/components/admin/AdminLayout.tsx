@@ -336,7 +336,7 @@ export const AdminLayout: React.FC = () => {
         {storageMode === 'unconfigured' && (
           <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Cloudflare R2 binding (<code>OTS_BUCKET</code>) is not configured.</span>
+            <span>Cloudflare Workers KV binding (<code>OTS_KV</code>) is not configured.</span>
           </div>
         )}
 

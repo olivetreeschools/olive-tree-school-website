@@ -1,6 +1,6 @@
 import type { PagesContextLike } from '../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { readContentDoc, requireBucket } from '../_lib/storage.ts';
+import { listAllKVKeys, readContentDoc, requireKV } from '../_lib/storage.ts';
 import type { EnquiryRecord } from './enquiries.ts';
 
 interface SearchResultItem {
@@ -18,11 +18,11 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const url = new URL(request.url);
@@ -37,7 +37,6 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   const canViewEnquiries = role === 'super_admin' || role === 'editor' || role === 'admissions_staff';
 
   if (canViewContent) {
-    // Notices
     try {
       const noticesDoc = await readContentDoc<Array<{ id: string; titleEn?: string; category?: string; contentEn?: string }>>(env, 'notices');
       for (const n of noticesDoc?.data || []) {
@@ -56,7 +55,6 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
       // Non-fatal
     }
 
-    // FAQs
     try {
       const faqsDoc = await readContentDoc<Record<string, { items?: Array<{ question?: string; answer?: string }> }>>(env, 'faqs');
       const enItems = faqsDoc?.data?.en?.items || [];
@@ -75,7 +73,6 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
       // Non-fatal
     }
 
-    // Gallery
     try {
       const galDoc = await readContentDoc<Array<{ id: string; captionEn?: string; category?: string }>>(env, 'gallery');
       for (const g of galDoc?.data || []) {
@@ -93,16 +90,16 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
       // Non-fatal
     }
 
-    // Media metadata
     try {
-      const listedMedia = await bucket.list({ prefix: 'media/', limit: 100 });
-      for (const m of listedMedia.objects) {
-        if (m.key.toLowerCase().includes(q)) {
+      const listedMedia = await listAllKVKeys<{ size?: number }>(kv, 'media:images/', 100);
+      for (const m of listedMedia) {
+        if (m.name.toLowerCase().includes(q)) {
+          const kb = m.metadata?.size ? `${Math.round(m.metadata.size / 1024)} KB • ` : '';
           results.push({
             category: 'media',
-            id: m.key,
-            title: m.key.split('/').pop() || m.key,
-            subtitle: `${Math.round(m.size / 1024)} KB • R2 Media`,
+            id: m.name,
+            title: m.name.split('/').pop() || m.name,
+            subtitle: `${kb}KV Media`,
             targetTab: 'media',
           });
         }
@@ -114,11 +111,10 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
 
   if (canViewEnquiries) {
     try {
-      const listed = await bucket.list({ prefix: 'enquiries/', limit: 150 });
-      for (const meta of listed.objects) {
-        const obj = await bucket.get(meta.key);
-        if (!obj) continue;
-        const rec = await obj.json<EnquiryRecord>();
+      const listed = await listAllKVKeys(kv, 'enquiries:', 150);
+      for (const meta of listed) {
+        const rec = (await kv.get(meta.name, 'json')) as EnquiryRecord | null;
+        if (!rec) continue;
         if (`${rec.parentName} ${rec.studentName || ''} ${rec.phone} ${rec.grade || ''}`.toLowerCase().includes(q)) {
           results.push({
             category: rec.type === 'visit' ? 'visits' : 'admissions',
@@ -137,4 +133,3 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
 
   return jsonResponse({ success: true, results: results.slice(0, 30) });
 }
-

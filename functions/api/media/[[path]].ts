@@ -1,46 +1,99 @@
-import type { PagesContextLike } from '../../_lib/types.ts';
+import type { KVNamespaceLike, PagesContextLike } from '../../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../../_lib/auth.ts';
-import { appendAuditLog, requireBucket } from '../../_lib/storage.ts';
+import { appendAuditLog, requireKV } from '../../_lib/storage.ts';
 import { findMediaReferences } from './list.ts';
 
-function resolveMediaKey(context: PagesContextLike): string {
+function resolveMediaRelPath(context: PagesContextLike): string {
   const raw = context.params?.path;
   if (Array.isArray(raw)) {
-    return `media/${raw.join('/')}`;
+    return raw.join('/');
   }
   if (typeof raw === 'string' && raw.length > 0) {
-    return `media/${raw}`;
+    return raw;
   }
   const pathname = new URL(context.request.url).pathname;
-  const trimmed = pathname.replace(/^\/api\/media\//, '');
-  return `media/${trimmed}`;
+  return pathname.replace(/^\/api\/media\//, '');
+}
+
+function isSafeRelPath(relPath: string): boolean {
+  let decoded = relPath;
+  try {
+    decoded = decodeURIComponent(relPath);
+  } catch {
+    return false;
+  }
+  for (const candidate of [relPath, decoded]) {
+    if (
+      !candidate ||
+      candidate.startsWith('/') ||
+      candidate.includes('..') ||
+      candidate.includes('\\') ||
+      candidate.includes('\0')
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function findMediaKeyAndData(
+  kv: KVNamespaceLike,
+  relPath: string
+): Promise<{
+  key: string;
+  bytes: ArrayBuffer;
+  contentType: string;
+} | null> {
+  const candidates = [`media:images/${relPath}`, `media:files/${relPath}`];
+  for (const key of candidates) {
+    if (kv.getWithMetadata) {
+      const res = await kv.getWithMetadata<{ contentType?: string }>(key, 'arrayBuffer');
+      if (res.value) {
+        return {
+          key,
+          bytes: res.value as ArrayBuffer,
+          contentType: res.metadata?.contentType || (key.startsWith('media:files/') ? 'application/pdf' : 'application/octet-stream'),
+        };
+      }
+    } else {
+      const buf = (await kv.get(key, 'arrayBuffer')) as ArrayBuffer | null;
+      if (buf) {
+        const meta = (await kv.get(`media:metadata/${relPath}`, 'json')) as { contentType?: string } | null;
+        return {
+          key,
+          bytes: buf,
+          contentType: meta?.contentType || 'application/octet-stream',
+        };
+      }
+    }
+  }
+  return null;
 }
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { env } = context;
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
-  const key = resolveMediaKey(context);
-  if (!key || key === 'media/' || key.includes('..')) {
+  const relPath = resolveMediaRelPath(context);
+  if (!isSafeRelPath(relPath)) {
     return jsonResponse({ success: false, error: 'Invalid media path.' }, 400);
   }
 
-  const obj = await bucket.get(key);
-  if (!obj) {
+  const found = await findMediaKeyAndData(kv, relPath);
+  if (!found) {
     return jsonResponse({ success: false, error: 'Media asset not found.' }, 404);
   }
 
-  const bytes = await obj.arrayBuffer();
   const headers = new Headers();
-  headers.set('Content-Type', obj.httpMetadata?.contentType || 'application/octet-stream');
-  headers.set('Cache-Control', obj.httpMetadata?.cacheControl || 'public, max-age=86400');
+  headers.set('Content-Type', found.contentType);
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   headers.set('X-Content-Type-Options', 'nosniff');
-  return new Response(bytes, { status: 200, headers });
+  return new Response(found.bytes, { status: 200, headers });
 }
 
 export async function onRequestDelete(context: PagesContextLike): Promise<Response> {
@@ -51,19 +104,19 @@ export async function onRequestDelete(context: PagesContextLike): Promise<Respon
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
-  const key = resolveMediaKey(context);
-  if (!key || key === 'media/' || key.includes('..')) {
+  const relPath = resolveMediaRelPath(context);
+  if (!isSafeRelPath(relPath)) {
     return jsonResponse({ success: false, error: 'Invalid media path.' }, 400);
   }
 
-  const publicUrl = `/api/media/${key.replace(/^media\//, '')}`;
+  const publicUrl = `/api/media/${relPath}`;
   const forceDelete = new URL(request.url).searchParams.get('force') === '1';
   const refs = await findMediaReferences(env);
   const usedBy = refs.get(publicUrl) || [];
@@ -79,14 +132,16 @@ export async function onRequestDelete(context: PagesContextLike): Promise<Respon
     );
   }
 
-  await bucket.delete(key);
+  await kv.delete(`media:images/${relPath}`);
+  await kv.delete(`media:files/${relPath}`);
+  await kv.delete(`media:metadata/${relPath}`);
+
   await appendAuditLog(env, {
     actor: auth.session.sub,
     role: auth.session.role,
     action: 'DELETE_MEDIA',
-    target: key,
+    target: relPath,
   });
 
-  return jsonResponse({ success: true, deleted: key });
+  return jsonResponse({ success: true, deleted: relPath });
 }
-

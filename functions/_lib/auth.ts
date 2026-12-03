@@ -127,37 +127,22 @@ export function clearSessionCookies(request: Request): string[] {
   ];
 }
 
-interface RevokedSessionEntry {
-  jti: string;
-  exp: number;
-}
-
-const REVOKED_SESSIONS_KEY = 'auth/revoked-sessions.json';
-
 export async function revokeSession(env: Env, session: SessionPayload): Promise<void> {
   if (!session.jti) return;
   const now = Date.now();
-  if (env.OTS_CACHE) {
+  const ttl = Math.max(60, Math.ceil((session.exp - now) / 1000));
+  const revokedKey = `auth:revoked:${session.jti}`;
+
+  if (env.OTS_KV) {
     try {
-      const ttl = Math.max(60, Math.ceil((session.exp - now) / 1000));
-      await env.OTS_CACHE.put(`revoked:${session.jti}`, '1', { expirationTtl: ttl });
+      await env.OTS_KV.put(revokedKey, '1', { expirationTtl: ttl });
     } catch {
-      // Fall through to bucket
+      // Fall through
     }
   }
-  if (env.OTS_BUCKET) {
+  if (env.OTS_CACHE) {
     try {
-      const obj = await env.OTS_BUCKET.get(REVOKED_SESSIONS_KEY);
-      const existing = obj ? await obj.json<RevokedSessionEntry[]>() : [];
-      const pruned = (Array.isArray(existing) ? existing : []).filter(
-        (entry) => entry && typeof entry.exp === 'number' && entry.exp > now
-      );
-      if (!pruned.some((entry) => entry.jti === session.jti)) {
-        pruned.push({ jti: session.jti, exp: session.exp });
-      }
-      await env.OTS_BUCKET.put(REVOKED_SESSIONS_KEY, JSON.stringify(pruned), {
-        httpMetadata: { contentType: 'application/json' },
-      });
+      await env.OTS_CACHE.put(`revoked:${session.jti}`, '1', { expirationTtl: ttl });
     } catch {
       // Non-fatal
     }
@@ -166,23 +151,20 @@ export async function revokeSession(env: Env, session: SessionPayload): Promise<
 
 export async function isSessionRevoked(env: Env, jti?: string): Promise<boolean> {
   if (!jti) return false;
+  if (env.OTS_KV) {
+    try {
+      const hit = await env.OTS_KV.get(`auth:revoked:${jti}`, 'text');
+      if (hit) return true;
+    } catch {
+      // Fall through
+    }
+  }
   if (env.OTS_CACHE) {
     try {
       const hit = await env.OTS_CACHE.get(`revoked:${jti}`, 'text');
       if (hit) return true;
     } catch {
-      // Fall through to bucket
-    }
-  }
-  if (env.OTS_BUCKET) {
-    try {
-      const obj = await env.OTS_BUCKET.get(REVOKED_SESSIONS_KEY);
-      if (!obj) return false;
-      const list = await obj.json<RevokedSessionEntry[]>();
-      const now = Date.now();
-      return Array.isArray(list) && list.some((e) => e.jti === jti && e.exp > now);
-    } catch {
-      return false;
+      // Non-fatal
     }
   }
   return false;

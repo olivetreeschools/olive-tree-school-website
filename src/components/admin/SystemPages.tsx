@@ -565,16 +565,16 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
                 <div className="text-slate-500">Environment Mode</div>
                 <div className="font-bold mt-1 flex items-center gap-1.5">
                   <HardDrive className="w-3.5 h-3.5 text-[#D97706]" />
-                  <span>{health.isProductionCloudflare ? 'Cloudflare R2 Production' : 'Local Dev R2 Adapter'}</span>
+                  <span>{health.isProductionCloudflare ? 'Cloudflare Workers KV Production' : 'Local Dev KV Adapter'}</span>
                 </div>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 dark:border-[#243B32]">
-                <div className="text-slate-500">R2 Bucket Binding</div>
-                <div className="font-bold mt-1">{health.r2Connected ? 'Connected' : 'Missing OTS_BUCKET'}</div>
+                <div className="text-slate-500">Workers KV Binding</div>
+                <div className="font-bold mt-1">{health.kvConnected ? 'Connected (OTS_KV)' : 'Missing OTS_KV'}</div>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 dark:border-[#243B32]">
-                <div className="text-slate-500">Optional KV Cache</div>
-                <div className="font-bold mt-1">{health.kvConfigured ? 'Enabled (Read-through)' : 'Not configured (R2 direct)'}</div>
+                <div className="text-slate-500">KV Backups Stored</div>
+                <div className="font-bold mt-1">{health.totalBackups}</div>
               </div>
               <div className="p-3 rounded-lg border border-slate-200 dark:border-[#243B32]">
                 <div className="text-slate-500">Auth Secrets</div>

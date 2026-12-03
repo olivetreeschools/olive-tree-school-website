@@ -4,8 +4,9 @@ import {
   VALID_SECTIONS,
   appendAuditLog,
   isValidSection,
+  listAllKVKeys,
   readContentDoc,
-  requireBucket,
+  requireKV,
   writeContentDoc,
 } from '../_lib/storage.ts';
 
@@ -16,6 +17,13 @@ interface BackupBundle {
   sections: Partial<Record<ContentSectionKey, VersionedDocument>>;
 }
 
+interface BackupMeta {
+  createdAt?: string;
+  createdBy?: string;
+  sections?: string[];
+  size?: number;
+}
+
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
@@ -23,11 +31,11 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const url = new URL(request.url);
@@ -53,31 +61,38 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     });
   }
 
-  const listedBackups = await bucket.list({ prefix: 'backups/', limit: 50 });
-  const listedRevisions = await bucket.list({ prefix: 'revisions/', limit: 100 });
+  const [listedBackups, listedRevisions] = await Promise.all([
+    listAllKVKeys<BackupMeta>(kv, 'backups:', 50),
+    listAllKVKeys<{ updatedAt?: string }>(kv, 'revisions:', 100),
+  ]);
 
   const backupsWithMeta = await Promise.all(
-    listedBackups.objects
-      .sort((a, b) => b.key.localeCompare(a.key))
-      .map(async (o) => {
-        let createdAt = o.uploaded instanceof Date ? o.uploaded.toISOString() : String(o.uploaded);
-        let createdBy = 'admin';
-        let sections: string[] = [];
-        try {
-          const bObj = await bucket.get(o.key);
-          if (bObj) {
-            const parsed = await bObj.json<BackupBundle>();
-            if (parsed.createdAt) createdAt = parsed.createdAt;
-            if (parsed.createdBy) createdBy = parsed.createdBy;
-            if (parsed.sections) sections = Object.keys(parsed.sections);
+    listedBackups
+      .sort((a, b) => b.name.localeCompare(a.name))
+      .map(async (k) => {
+        let createdAt = k.metadata?.createdAt || new Date().toISOString();
+        let createdBy = k.metadata?.createdBy || 'admin';
+        let sections: string[] = Array.isArray(k.metadata?.sections) ? k.metadata.sections : [];
+        let size = k.metadata?.size || 0;
+
+        if (!k.metadata) {
+          try {
+            const parsed = (await kv.get(k.name, 'json')) as BackupBundle | null;
+            if (parsed) {
+              if (parsed.createdAt) createdAt = parsed.createdAt;
+              if (parsed.createdBy) createdBy = parsed.createdBy;
+              if (parsed.sections) sections = Object.keys(parsed.sections);
+              size = JSON.stringify(parsed).length;
+            }
+          } catch {
+            // Non-fatal
           }
-        } catch {
-          // Non-fatal
         }
+
         return {
-          key: o.key,
-          size: o.size,
-          uploaded: o.uploaded,
+          key: k.name,
+          size,
+          uploaded: createdAt,
           createdAt,
           createdBy,
           sections,
@@ -88,8 +103,12 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   return jsonResponse({
     success: true,
     backups: backupsWithMeta,
-    revisions: listedRevisions.objects
-      .map((o) => ({ key: o.key, size: o.size, uploaded: o.uploaded }))
+    revisions: listedRevisions
+      .map((k) => ({
+        key: k.name,
+        size: 0,
+        uploaded: k.metadata?.updatedAt || '',
+      }))
       .sort((a, b) => b.key.localeCompare(a.key)),
   });
 }
@@ -102,19 +121,19 @@ export async function onRequestDelete(context: PagesContextLike): Promise<Respon
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const key = new URL(request.url).searchParams.get('key') || '';
-  if (!key.startsWith('backups/') || key.includes('..')) {
+  if (!key.startsWith('backups:') || key.includes('..')) {
     return jsonResponse({ success: false, error: 'Invalid backup key.' }, 400);
   }
 
-  await bucket.delete(key);
+  await kv.delete(key);
   await appendAuditLog(env, {
     actor: auth.session.sub,
     role: auth.session.role,
@@ -133,11 +152,11 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   let body: {
@@ -158,15 +177,25 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
       const doc = await readContentDoc(env, sec);
       if (doc) sections[sec] = doc;
     }
+    const createdAt = new Date().toISOString();
     const bundle: BackupBundle = {
       schemaVersion: 1,
-      createdAt: new Date().toISOString(),
+      createdAt,
       createdBy: auth.session.sub,
       sections,
     };
-    const key = `backups/backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-    await bucket.put(key, JSON.stringify(bundle, null, 2), {
-      httpMetadata: { contentType: 'application/json' },
+    const serialized = JSON.stringify(bundle);
+    const ts = createdAt.replace(/[:.]/g, '-');
+    const backupId = `backup-${Math.random().toString(36).slice(2, 7)}`;
+    const key = `backups:${ts}:${backupId}`;
+
+    await kv.put(key, serialized, {
+      metadata: {
+        createdAt,
+        createdBy: auth.session.sub,
+        sections: Object.keys(sections),
+        size: serialized.length,
+      },
     });
     await appendAuditLog(env, {
       actor: auth.session.sub,
@@ -178,14 +207,13 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
   }
 
   if (body.action === 'restore_revision' && body.key) {
-    if (!body.key.startsWith('revisions/') || body.key.includes('..')) {
+    if (!body.key.startsWith('revisions:') || body.key.includes('..')) {
       return jsonResponse({ success: false, error: 'Invalid revision key.' }, 400);
     }
-    const obj = await bucket.get(body.key);
-    if (!obj) {
+    const revDoc = (await kv.get(body.key, 'json')) as VersionedDocument | null;
+    if (!revDoc) {
       return jsonResponse({ success: false, error: 'Revision not found.' }, 404);
     }
-    const revDoc = await obj.json<VersionedDocument>();
     if (!isValidSection(revDoc.section)) {
       return jsonResponse({ success: false, error: 'Invalid revision section.' }, 400);
     }
@@ -207,12 +235,11 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
 
   let bundleToRestore: BackupBundle | null = null;
   if (body.action === 'restore_backup' && body.key) {
-    if (!body.key.startsWith('backups/') || body.key.includes('..')) {
+    if (!body.key.startsWith('backups:') || body.key.includes('..')) {
       return jsonResponse({ success: false, error: 'Invalid backup key.' }, 400);
     }
-    const obj = await bucket.get(body.key);
-    if (!obj) return jsonResponse({ success: false, error: 'Backup not found.' }, 404);
-    bundleToRestore = await obj.json<BackupBundle>();
+    bundleToRestore = (await kv.get(body.key, 'json')) as BackupBundle | null;
+    if (!bundleToRestore) return jsonResponse({ success: false, error: 'Backup not found.' }, 404);
   } else if (body.action === 'import' && body.bundle) {
     bundleToRestore = body.bundle;
   }
@@ -252,15 +279,26 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
   }
 
   const restoredSections: string[] = [];
+  const failedSections: Array<{ section: string; error: string }> = [];
+
   for (const [sec, doc] of Object.entries(bundleToRestore.sections)) {
     if (isValidSection(sec) && doc && typeof doc === 'object' && 'data' in doc) {
-      await writeContentDoc(env, sec, {
-        data: (doc as VersionedDocument).data,
-        status: 'published',
-        actor: auth.session.sub,
-        role: auth.session.role,
-      });
-      restoredSections.push(sec);
+      try {
+        const res = await writeContentDoc(env, sec, {
+          data: (doc as VersionedDocument).data,
+          status: 'published',
+          actor: auth.session.sub,
+          role: auth.session.role,
+          skipAudit: true,
+        });
+        if (res.ok) {
+          restoredSections.push(sec);
+        } else {
+          failedSections.push({ section: sec, error: res.error });
+        }
+      } catch (err: any) {
+        failedSections.push({ section: sec, error: err?.message || 'Write failed' });
+      }
     }
   }
 
@@ -269,9 +307,24 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     role: auth.session.role,
     action: body.action === 'import' ? 'IMPORT_BACKUP' : 'RESTORE_BACKUP',
     target: body.key || 'uploaded-json',
-    details: `Restored sections: ${restoredSections.join(', ')}`,
+    details: `Restored sections: ${restoredSections.join(', ')}${failedSections.length > 0 ? ` (failed: ${failedSections.map((f) => f.section).join(', ')})` : ''}`,
   });
 
-  return jsonResponse({ success: true, restoredSections });
-}
+  if (failedSections.length > 0 && restoredSections.length === 0) {
+    return jsonResponse(
+      {
+        success: false,
+        code: 'RESTORE_PARTIAL_FAILURE',
+        error: 'Failed to restore backup sections.',
+        failedSections,
+      },
+      500
+    );
+  }
 
+  return jsonResponse({
+    success: true,
+    restoredSections,
+    ...(failedSections.length > 0 ? { failedSections } : {}),
+  });
+}

@@ -51,7 +51,7 @@ export interface GalleryPhoto {
   order?: number;
 }
 
-export type StorageMode = 'cloudflare-r2' | 'local-dev-r2' | 'unconfigured';
+export type StorageMode = 'cloudflare-kv' | 'local-dev-kv' | 'unconfigured';
 export type AdminRole = 'super_admin' | 'editor' | 'admissions_staff';
 
 export interface AdminUser {
