@@ -198,7 +198,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     group: 'MEDIA',
     icon: FolderOpen,
     allowedRoles: ['super_admin', 'editor'],
-    description: 'Centralized R2 asset browser with usage checks and safe deletion.',
+    description: 'Centralized KV asset browser with usage checks and safe deletion.',
   },
   {
     id: 'staff',
@@ -222,7 +222,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     group: 'SYSTEM',
     icon: DatabaseBackup,
     allowedRoles: ['super_admin', 'editor'],
-    description: 'Create R2 snapshots, inspect sections, download, import, and restore.',
+    description: 'Create KV snapshots, inspect sections, download, import, and restore.',
   },
   {
     id: 'revisions',

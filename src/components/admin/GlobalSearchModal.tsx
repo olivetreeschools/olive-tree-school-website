@@ -159,7 +159,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         <div className="max-h-96 overflow-y-auto p-2">
           {combinedResults.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-500">
-              {loading ? 'Searching R2 records...' : 'No matching records or sections found.'}
+              {loading ? 'Searching KV records...' : 'No matching records or sections found.'}
             </div>
           ) : (
             combinedResults.map((item, idx) => {

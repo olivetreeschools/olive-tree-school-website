@@ -36,19 +36,21 @@ export const GalleryManager: React.FC<GalleryManagerProps> = ({ isDark }) => {
     isDark ? 'bg-[#13201B] border-[#243B32]' : 'bg-white border-slate-200'
   }`;
 
-  const saveGallery = async (updated: GalleryPhoto[], msg: string) => {
+  const saveGallery = async (updated: GalleryPhoto[], msg: string): Promise<boolean> => {
     setBusy(true);
     setStatusMsg(null);
     try {
       await GalleryService.save({
         data: updated,
         status: 'published',
-        expectedVersion: sectionVersions.gallery,
+        expectedVersion: sectionVersions.gallery ?? 0,
       });
       await refreshPublicContent();
       setStatusMsg({ type: 'ok', text: msg });
+      return true;
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Gallery update failed.' });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -74,10 +76,15 @@ export const GalleryManager: React.FC<GalleryManagerProps> = ({ isDark }) => {
           featured: false,
         });
       }
-      await saveGallery([...uploadedPhotos, ...galleryPhotos], `Uploaded ${uploadedPhotos.length} photo(s) to R2.`);
-      setGCaptionEn('');
-      setGCaptionTa('');
-      setGCaptionUr('');
+      const saved = await saveGallery(
+        [...uploadedPhotos, ...galleryPhotos],
+        `Uploaded ${uploadedPhotos.length} photo(s) to Cloudflare KV.`
+      );
+      if (saved) {
+        setGCaptionEn('');
+        setGCaptionTa('');
+        setGCaptionUr('');
+      }
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Upload failed.' });
     } finally {

@@ -148,7 +148,7 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
       <div className={`${cardClass} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-slate-500">
-            Showing <strong>{records.length}</strong> of <strong>{total}</strong> private R2 record(s)
+            Showing <strong>{records.length}</strong> of <strong>{total}</strong> private KV record(s)
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -252,7 +252,7 @@ export const EnquiryManager: React.FC<EnquiryManagerProps> = ({ mode, isDark }) 
       {/* Records Table / Mobile Cards */}
       <div className={cardClass}>
         {loading ? (
-          <div className="py-10 text-center text-xs text-slate-500">Loading enquiries from R2...</div>
+          <div className="py-10 text-center text-xs text-slate-500">Loading enquiries from KV...</div>
         ) : records.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-500">
             No {mode === 'visit' ? 'campus visit' : 'admission'} enquiries match your filters.

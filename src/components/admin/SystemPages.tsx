@@ -232,7 +232,7 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
               try {
                 const res = await BackupService.createBackup();
                 await loadData();
-                setStatusMsg({ type: 'ok', text: `Created R2 snapshot: ${res.key}` });
+                setStatusMsg({ type: 'ok', text: `Created KV snapshot: ${res.key}` });
               } catch (err: any) {
                 setStatusMsg({ type: 'err', text: err?.message || 'Backup failed.' });
               } finally {
@@ -241,7 +241,7 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
             }}
             className="px-4 py-2 rounded-lg bg-[#133829] hover:bg-[#194734] text-white text-xs sm:text-sm font-semibold cursor-pointer"
           >
-            Create R2 Backup Snapshot
+            Create KV Backup Snapshot
           </button>
           <a href={BackupService.getExportUrl()} className="px-4 py-2 rounded-lg border border-slate-300 dark:border-[#243B32] text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
             <Download className="w-4 h-4" />
@@ -301,7 +301,7 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
         </div>
 
         <div className={`${cardClass} space-y-2.5`}>
-          <div className="text-sm font-bold">Stored R2 Backups ({backups.length})</div>
+          <div className="text-sm font-bold">Stored KV Backups ({backups.length})</div>
           {backups.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-500">No backups created yet.</div>
           ) : (
@@ -357,7 +357,7 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
                     onClick={() => {
                       setConfirmAction({
                         title: 'Delete Backup Snapshot?',
-                        message: `Permanently delete backup ${b.key} from R2?`,
+                        message: `Permanently delete backup ${b.key} from KV?`,
                         confirmLabel: 'Delete Backup',
                         danger: true,
                         onConfirm: async () => {
@@ -632,7 +632,7 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
           <div className="space-y-2.5 text-xs">
             <div className="font-bold text-rose-700">Confirm Reset to Verified Defaults?</div>
             <p className="text-slate-600 dark:text-slate-300">
-              Resets site config, notices, and gallery to default values. Enquiries, uploaded media files, and backups in R2 are preserved.
+              Resets site config, notices, and gallery to default values. Enquiries, uploaded media files, and backups in KV are preserved.
             </p>
             <div className="flex gap-2">
               <button

@@ -477,7 +477,7 @@ export const ContentEditors: React.FC<ContentEditorsProps> = ({
             </p>
             <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-300 dark:border-[#243B32] text-xs font-semibold cursor-pointer hover:bg-slate-50 dark:hover:bg-[#1A2C25]">
               <Upload className="w-4 h-4 text-[#D97706]" />
-              <span>{uploadingPdf ? 'Uploading to R2...' : 'Upload New Brochure PDF (max 5 MB)'}</span>
+              <span>{uploadingPdf ? 'Uploading to Cloudflare KV...' : 'Upload New Brochure PDF (max 5 MB)'}</span>
               <input
                 type="file"
                 accept="application/pdf"
