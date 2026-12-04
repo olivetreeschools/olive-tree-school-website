@@ -27,6 +27,7 @@ export const NoticeBoard: React.FC = () => {
     isAdminAuthenticated,
     theme,
   } = useSchool();
+  const [showAllMobile, setShowAllMobile] = useState(false);
 
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedNotice, setSelectedNotice] = useState<NoticeItem | null>(null);
@@ -243,14 +244,15 @@ export const NoticeBoard: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 text-start">
-            {filteredNotices.map((notice) => {
-              const dateInfo = parseNoticeDate(notice.date);
-              const isPublished = notice.isPublished !== false;
-              return (
-                <div
-                  key={notice.id}
-                  className={`rounded-2xl sm:rounded-3xl p-5 sm:p-7 border transition-all flex flex-col justify-between group hover:shadow-xl text-start relative overflow-hidden ${
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-8 text-start">
+              {filteredNotices.map((notice, idx) => {
+                const dateInfo = parseNoticeDate(notice.date);
+                const isPublished = notice.isPublished !== false;
+                return (
+                  <div
+                    key={notice.id}
+                    className={`${!showAllMobile && idx >= 3 ? 'hidden sm:flex' : 'flex'} rounded-2xl sm:rounded-3xl p-4 sm:p-7 border transition-all flex-col justify-between group hover:shadow-xl text-start relative overflow-hidden ${
                     theme === 'dark'
                       ? 'bg-[#16241F] text-white shadow-lg'
                       : 'bg-white text-slate-900 shadow-md shadow-slate-900/5'
@@ -413,7 +415,35 @@ export const NoticeBoard: React.FC = () => {
                 </div>
               );
             })}
-          </div>
+            </div>
+            {filteredNotices.length > 3 && (
+              <div className="sm:hidden mt-5 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMobile((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-sm font-bold border transition-colors cursor-pointer ${
+                    theme === 'dark'
+                      ? 'bg-[#16241F] border-[#243B32] text-[#A7F3D0] hover:bg-[#1E332B]'
+                      : 'bg-white border-slate-200 text-emerald-800 hover:bg-emerald-50 shadow-xs'
+                  }`}
+                >
+                  <span>
+                    {showAllMobile
+                      ? language === 'ta'
+                        ? 'குறைவாகக் காட்டு'
+                        : language === 'ur'
+                        ? 'کم دکھائیں'
+                        : 'Show Fewer Notices'
+                      : language === 'ta'
+                      ? `அனைத்தையும் காண்க (${filteredNotices.length})`
+                      : language === 'ur'
+                      ? `تمام اعلانات دیکھیں (${filteredNotices.length})`
+                      : `View All Notices (${filteredNotices.length})`}
+                  </span>
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 

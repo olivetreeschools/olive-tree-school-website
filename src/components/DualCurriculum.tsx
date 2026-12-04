@@ -12,6 +12,7 @@ import {
   Shield,
   Layers,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 import { curriculumData } from '../data/translations';
@@ -23,6 +24,8 @@ interface DualCurriculumProps {
 export const DualCurriculum: React.FC<DualCurriculumProps> = ({ mode = 'both' }) => {
   const { t, language, openAdmissionModal, theme } = useSchool();
   const [activeTab, setActiveTab] = useState<'both' | 'academic' | 'islamic'>('both');
+  const [showMobileLangs, setShowMobileLangs] = useState(true);
+  const [showMobileStem, setShowMobileStem] = useState(false);
 
   const { academic, islamic } = curriculumData;
 
@@ -236,17 +239,38 @@ export const DualCurriculum: React.FC<DualCurriculumProps> = ({ mode = 'both' })
                 {/* Academic Subjects Container: Side-by-side on desktop when mode === 'academic' */}
                 <div className={isAcademicOnly ? 'mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8 items-start' : ''}>
                   {/* Sub-Group 1: The 5-Language Polyglot Foundation */}
-                  <div className={isAcademicOnly ? '' : 'mt-8'}>
-                    <div className="flex items-center justify-between mb-4">
+                  <div className={isAcademicOnly ? '' : 'mt-6 sm:mt-8'}>
+                    <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
                       <div className="flex items-center gap-2">
                         <Languages className="w-5 h-5 text-blue-700 dark:text-[#34D399]" />
                         <h4 className="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-[#34D399]">
                           {t.curriculum.languagesHeading}
                         </h4>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowMobileLangs((prev) => !prev)}
+                        aria-expanded={showMobileLangs}
+                        className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 dark:border-[#243B32] bg-slate-50 dark:bg-[#0E1714] text-slate-700 dark:text-[#A7F3D0] cursor-pointer shrink-0"
+                      >
+                        <span>
+                          {showMobileLangs
+                            ? language === 'ta'
+                              ? 'சுருக்கு'
+                              : language === 'ur'
+                              ? 'کم کریں'
+                              : 'Hide'
+                            : language === 'ta'
+                            ? 'காட்டு'
+                            : language === 'ur'
+                            ? 'دکھائیں'
+                            : 'Show'}
+                        </span>
+                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMobileLangs ? 'rotate-180' : ''}`} />
+                      </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className={`${showMobileLangs ? 'grid' : 'hidden sm:grid'} grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4`}>
                       {academic.languages.map((langItem) => (
                         <div
                           key={langItem.id}
@@ -272,21 +296,42 @@ export const DualCurriculum: React.FC<DualCurriculumProps> = ({ mode = 'both' })
                   </div>
 
                   {/* Sub-Group 2: Core Sciences & Humanities */}
-                  <div className={isAcademicOnly ? '' : 'mt-8'}>
-                    <div className="flex items-center justify-between mb-4">
+                  <div className={isAcademicOnly ? '' : 'mt-6 sm:mt-8'}>
+                    <div className="flex items-center justify-between mb-3 sm:mb-4 gap-2">
                       <div className="flex items-center gap-2">
                         <Binary className="w-5 h-5 text-blue-700 dark:text-[#93C5FD]" />
                         <h4 className="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-[#93C5FD]">
                           {t.curriculum.stemHeading}
                         </h4>
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowMobileStem((prev) => !prev)}
+                        aria-expanded={showMobileStem}
+                        className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold border border-slate-200 dark:border-[#243B32] bg-slate-50 dark:bg-[#0E1714] text-slate-700 dark:text-[#93C5FD] cursor-pointer shrink-0"
+                      >
+                        <span>
+                          {showMobileStem
+                            ? language === 'ta'
+                              ? 'சுருக்கு'
+                              : language === 'ur'
+                              ? 'کم کریں'
+                              : 'Hide'
+                            : language === 'ta'
+                            ? 'காட்டு (5)'
+                            : language === 'ur'
+                            ? 'دکھائیں (5)'
+                            : 'View (5)'}
+                        </span>
+                        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showMobileStem ? 'rotate-180' : ''}`} />
+                      </button>
                     </div>
 
-                    <div className="space-y-3">
+                    <div className={`${showMobileStem ? 'block' : 'hidden sm:block'} space-y-2.5 sm:space-y-3`}>
                       {academic.stem.map((stemItem, sIdx) => (
                         <div
                           key={stemItem.id}
-                          className="flex items-center gap-4 p-4 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md transition-all text-start group"
+                          className="flex items-center gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md transition-all text-start group"
                         >
                           <div
                             className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -406,11 +451,11 @@ export const DualCurriculum: React.FC<DualCurriculumProps> = ({ mode = 'both' })
                 </div>
 
                 {/* 4 Islamic Pillars Detailed Heritage Cards */}
-                <div className={isIslamicOnly ? 'mt-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5' : 'mt-8 space-y-4'}>
+                <div className={isIslamicOnly ? 'mt-6 sm:mt-8 grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5' : 'mt-6 sm:mt-8 space-y-3 sm:space-y-4'}>
                   {islamic.map((pillar, idx) => (
                     <div
                       key={pillar.id}
-                      className="min-w-0 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md transition-all text-start relative group flex flex-col justify-between"
+                      className="min-w-0 p-3.5 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md transition-all text-start relative group flex flex-col justify-between"
                     >
                       <div>
                         {/* Responsive Card Header: Badge on its own row so it never overflows narrow screens */}

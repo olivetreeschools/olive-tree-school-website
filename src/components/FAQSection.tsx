@@ -17,13 +17,13 @@ export const FAQSection: React.FC = () => {
   return (
     <section
       id="faq"
-      className={`py-12 sm:py-20 relative transition-colors scroll-mt-20 sm:scroll-mt-24 ${
+      className={`py-8 sm:py-20 relative transition-colors scroll-mt-20 sm:scroll-mt-24 ${
         theme === 'dark' ? 'bg-[#121E19] text-[#F3F7F4]' : 'bg-[#EBF2EE] text-slate-900'
       }`}
     >
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-16 xl:px-24">
         {/* Section Header */}
-        <div className="max-w-3xl mb-10 sm:mb-14 text-start">
+        <div className="max-w-3xl mb-6 sm:mb-14 text-start">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-700 text-white text-xs sm:text-sm font-bold tracking-wider uppercase mb-3 shadow-xs">
             <HelpCircle className="w-4 h-4 text-[#F59E0B]" />
             <span>{t.faq?.tagline || 'FREQUENTLY ASKED QUESTIONS'}</span>
@@ -71,7 +71,7 @@ export const FAQSection: React.FC = () => {
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => toggleAccordion(idx)}
-                    className="w-full min-h-[52px] py-4 px-5 sm:px-6 flex items-center justify-between gap-4 text-start transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    className="w-full min-h-[48px] sm:min-h-[52px] py-3 sm:py-4 px-4 sm:px-6 flex items-center justify-between gap-3 sm:gap-4 text-start transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     <span
                       className={`font-heading font-bold text-base sm:text-lg leading-snug transition-colors ${

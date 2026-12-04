@@ -28,7 +28,7 @@ export const ContactFooter: React.FC = () => {
   return (
     <footer
       id="contact"
-      className={`relative pt-12 sm:pt-20 pb-20 sm:pb-12 overflow-hidden border-t transition-colors scroll-mt-20 sm:scroll-mt-24 ${
+      className={`relative pt-8 sm:pt-20 pb-24 sm:pb-12 overflow-hidden border-t transition-colors scroll-mt-20 sm:scroll-mt-24 ${
         theme === 'dark'
           ? 'bg-[#0E1714] text-[#F3F7F4] border-[#243B32]'
           : 'bg-[#F4F7F5] text-slate-900 border-slate-200'
@@ -36,7 +36,7 @@ export const ContactFooter: React.FC = () => {
     >
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-16 xl:px-24 relative z-10">
         {/* Top Contact Highlight Section */}
-        <div className="mb-16">
+        <div className="mb-8 sm:mb-16">
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-700 text-white text-xs sm:text-sm font-bold tracking-wider uppercase mb-3 shadow-xs">
             <MapPin className="w-4 h-4 text-[#F59E0B]" />
             <span>{t.contact.tagline}</span>

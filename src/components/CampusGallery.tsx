@@ -649,13 +649,13 @@ export const CampusGallery: React.FC = () => {
                 <p className="text-base font-semibold text-slate-600 dark:text-[#9DB0A6]">{t.gallery.empty}</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:gap-8 overflow-x-auto sm:overflow-visible snap-x snap-mandatory pb-3 sm:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0">
                 {filteredPhotos.map((photo) => {
                   const caption = getLocalizedCaption(photo);
                   return (
                     <div
                       key={photo.id}
-                      className={`group relative rounded-3xl overflow-hidden border shadow-md shadow-slate-900/5 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 text-start ${
+                      className={`shrink-0 w-[78vw] max-w-[320px] sm:w-auto sm:max-w-none snap-start group relative rounded-3xl overflow-hidden border shadow-md shadow-slate-900/5 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 text-start ${
                         theme === 'dark'
                           ? 'bg-[#16241F] border-[#243B32]'
                           : 'bg-white border-slate-200/90'

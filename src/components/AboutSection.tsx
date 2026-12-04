@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Award, TreePine, CheckCircle, Brain, Trophy, Activity, Mic } from 'lucide-react';
 import { useSchool } from '../context/SchoolContext';
 
 export const AboutSection: React.FC = () => {
   const { language, t, theme, siteConfig } = useSchool();
+  const [expandedMobile, setExpandedMobile] = useState(false);
 
   const content = {
     en: {
@@ -85,7 +86,7 @@ export const AboutSection: React.FC = () => {
   return (
     <section
       id="about"
-      className={`py-12 sm:py-20 relative overflow-hidden transition-colors duration-200 scroll-mt-20 sm:scroll-mt-24 ${
+      className={`py-8 sm:py-20 relative overflow-hidden transition-colors duration-200 scroll-mt-20 sm:scroll-mt-24 ${
         theme === 'dark' ? 'bg-[#121E19] text-[#F3F7F4]' : 'bg-[#EBF2EE] text-slate-900'
       }`}
     >
@@ -231,31 +232,50 @@ export const AboutSection: React.FC = () => {
             </h2>
 
             <p
-              className={`mt-4 text-lg sm:text-xl font-medium leading-relaxed ${
-                theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
-              } ${language === 'ur' ? 'font-urdu leading-[1.8]' : ''}`}
+              className={`mt-3 sm:mt-4 text-base sm:text-xl font-medium leading-relaxed ${
+                !expandedMobile ? 'line-clamp-3 sm:line-clamp-none' : ''
+              } ${theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'} ${
+                language === 'ur' ? 'font-urdu leading-[1.8]' : ''
+              }`}
             >
               {c.description}
             </p>
+            <button
+              type="button"
+              onClick={() => setExpandedMobile((v) => !v)}
+              className="sm:hidden mt-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+            >
+              {expandedMobile
+                ? language === 'ta'
+                  ? 'சுருக்கு'
+                  : language === 'ur'
+                  ? 'کم دکھائیں'
+                  : 'Read less'
+                : language === 'ta'
+                ? 'மேலும் படிக்க'
+                : language === 'ur'
+                ? 'مزید پڑھیں'
+                : 'Read more'}
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 mt-8">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 mt-5 sm:mt-8">
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <CheckCircle className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f1Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >
@@ -264,22 +284,22 @@ export const AboutSection: React.FC = () => {
               </div>
 
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <CheckCircle className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f2Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >
@@ -289,22 +309,22 @@ export const AboutSection: React.FC = () => {
 
               {/* Row 2 - Card 3: Quizzes & Brain Games */}
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <Brain className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <Brain className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f3Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >
@@ -314,22 +334,22 @@ export const AboutSection: React.FC = () => {
 
               {/* Row 2 - Card 4: Sports & Team Activities */}
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <Trophy className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <Trophy className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f4Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >
@@ -339,22 +359,22 @@ export const AboutSection: React.FC = () => {
 
               {/* Row 3 - Card 5: Physical Exercises & Yoga */}
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <Activity className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f5Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >
@@ -364,22 +384,22 @@ export const AboutSection: React.FC = () => {
 
               {/* Row 3 - Card 6: Debates & Public Speaking */}
               <div
-                className={`p-4 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
+                className={`p-3 sm:p-5 rounded-2xl sm:rounded-3xl border transition-colors shadow-sm text-start flex flex-col justify-between ${
                   theme === 'dark'
                     ? 'bg-[#16241F] border-[#243B32] text-[#F3F7F4] hover:border-[#385B4D]'
                     : 'bg-white border-slate-200/90 text-slate-900 hover:border-emerald-700'
                 }`}
               >
                 <div
-                  className={`flex items-center gap-2.5 font-bold text-base mb-1.5 ${
+                  className={`flex items-center gap-1.5 sm:gap-2.5 font-bold text-xs sm:text-base mb-1 sm:mb-1.5 ${
                     theme === 'dark' ? 'text-[#A7F3D0]' : 'text-emerald-800'
                   }`}
                 >
-                  <Mic className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
+                  <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0] shrink-0" />
                   <span>{c.f6Title}</span>
                 </div>
                 <p
-                  className={`text-sm sm:text-base leading-normal ${
+                  className={`text-[11px] sm:text-base leading-snug sm:leading-normal line-clamp-3 sm:line-clamp-none ${
                     theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
                   }`}
                 >

@@ -116,16 +116,16 @@ export const Hero: React.FC = () => {
   return (
     <section
       id="home"
-      className={`relative overflow-hidden pt-4 sm:pt-6 pb-4 transition-colors duration-200 scroll-mt-20 sm:scroll-mt-24 ${
+      className={`relative overflow-hidden pt-2 sm:pt-6 pb-3 sm:pb-4 transition-colors duration-200 scroll-mt-20 sm:scroll-mt-24 ${
         theme === 'dark' ? 'bg-[#0E1714] text-[#F3F7F4]' : 'bg-[#F4F7F5] text-slate-900'
       }`}
     >
       {/* Hero Grid Container: Standardized max-w-[1720px] & balanced 2-column layout */}
-      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-16 xl:px-24 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 xl:gap-20 items-center text-start">
+      <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-16 xl:px-24 py-3 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 xl:gap-20 items-center text-start">
         {/* Left Column (lg:col-span-7) */}
         <div className="lg:col-span-7 flex flex-col items-start text-start">
           {/* Institutional Partnership Co-Branding Header & Admission Year Banner */}
-          <div className="mb-4 sm:mb-6 flex flex-wrap items-center gap-2.5 sm:gap-3 max-w-full">
+          <div className="mb-3 sm:mb-6 flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">
             {/* Brainy Stars Association Banner */}
             <div
               className={`inline-flex items-center gap-2.5 sm:gap-3 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl sm:rounded-2xl border transition-colors shadow-xs max-w-full ${
@@ -190,40 +190,40 @@ export const Hero: React.FC = () => {
           </div>
 
           {/* Main Headline */}
-          <div className="mb-4 sm:mb-6">{renderHeadline()}</div>
+          <div className="mb-2.5 sm:mb-6">{renderHeadline()}</div>
 
           {/* Sub-headline */}
           <p
-            className={`text-base sm:text-lg lg:text-xl font-medium leading-relaxed mb-6 sm:mb-8 max-w-2xl ${
+            className={`text-sm sm:text-lg lg:text-xl font-medium leading-relaxed mb-4 sm:mb-8 max-w-2xl ${
               theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-600'
-            } ${language === 'ur' ? 'font-urdu leading-[2.1]' : ''}`}
+            } ${language === 'ur' ? 'font-urdu leading-[2.0] sm:leading-[2.1]' : ''}`}
           >
             {t.hero.subheadline}
           </p>
 
           {/* CTAs */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 w-full sm:w-auto mb-8 sm:mb-10">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-4 w-full sm:w-auto mb-5 sm:mb-10">
             {/* Primary Terracotta Red CTA Button */}
             <button
               type="button"
               onClick={openAdmissionModal}
-              className="bg-[#D93829] hover:bg-[#C22F21] text-white font-bold text-base sm:text-lg px-6 sm:px-8 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl shadow-lg inline-flex items-center justify-center gap-2.5 sm:gap-3 transition active:scale-95 group cursor-pointer"
+              className="bg-[#D93829] hover:bg-[#C22F21] text-white font-bold text-sm sm:text-lg px-5 sm:px-8 py-3 sm:py-4 rounded-xl sm:rounded-2xl shadow-lg inline-flex items-center justify-center gap-2 sm:gap-3 transition active:scale-95 group cursor-pointer"
             >
               <span>{t.hero.applyCta}</span>
-              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 rtl:rotate-180 transition-transform" />
+              <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 rtl:rotate-180 transition-transform" />
             </button>
 
             {/* Schedule Campus Visit Button */}
             <button
               type="button"
               onClick={openVisitModal}
-              className={`border px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-bold text-base sm:text-lg transition active:scale-95 inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
+              className={`border px-5 sm:px-7 py-3 sm:py-4 rounded-xl sm:rounded-2xl font-bold text-sm sm:text-lg transition active:scale-95 inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
                 theme === 'dark'
                   ? 'bg-[#16241F] text-[#A7F3D0] border-[#243B32] hover:bg-[#1E2E28]'
                   : 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50'
               }`}
             >
-              <CalendarCheck className="w-5 h-5 text-emerald-700 dark:text-[#A7F3D0]" />
+              <CalendarCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-700 dark:text-[#A7F3D0]" />
               <span>{t.hero.visitCta}</span>
             </button>
           </div>
@@ -265,11 +265,15 @@ export const Hero: React.FC = () => {
             {/* Top Washi Tape Aesthetic */}
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-28 h-6 bg-amber-400/30 rounded-xs transform -rotate-1 shadow-xs border-y border-dashed border-amber-500/60 z-30 pointer-events-none" />
 
-            <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#0E1714]">
+            <div className="relative aspect-[16/10] sm:aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#0E1714]">
               <img
                 src="/assets/school/exterior/school-entrance-gate.jpeg"
                 alt="Olive Tree Nursery and Primary School campus entrance in Kaspa, Vellore"
+                width={1200}
+                height={900}
                 fetchPriority="high"
+                loading="eager"
+                decoding="async"
                 className="w-full h-full object-cover object-center transform hover:scale-102 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-black/10 pointer-events-none" />

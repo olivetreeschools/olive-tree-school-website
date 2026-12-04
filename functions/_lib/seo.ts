@@ -37,9 +37,9 @@ export const DEFAULT_PUBLISHED_SEO: PublishedSeoConfig = {
   defaultLanguage: 'en',
   languages: {
     en: {
-      title: 'Olive Tree School, Vellore | Pre-KG to 5th Std Admissions Open 2027–2028 (Academic & Islamic Education)',
+      title: 'Olive Tree Nursery and Primary School, Vellore | Admissions 2027–28',
       description:
-        'Olive Tree School (in association with Brainy Stars International School) in Kaspa, Vellore. Offering Pre-KG to 5th Std with 10 Academic Subjects, 5 Languages (English, Tamil, Urdu, Arabic, Hindi) & authentic Islamic Tarbiyah, Quran with Tajweed.',
+        'Discover Olive Tree Nursery and Primary School in Vellore, offering quality academic education and Islamic Tarbiyah. Explore our curriculum, facilities and admissions for 2027–2028.',
       canonicalUrl: `${PRODUCTION_DOMAIN}/`,
       ogTitle: 'Olive Tree School, Vellore | Admissions Open 2027–2028',
       ogDescription:
