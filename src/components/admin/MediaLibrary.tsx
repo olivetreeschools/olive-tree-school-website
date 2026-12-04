@@ -67,7 +67,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ isDark }) => {
         uploadedCount++;
       }
       await loadMedia();
-      setStatusMsg({ type: 'ok', text: `Uploaded ${uploadedCount} file(s) to R2 (${uploadFolder}).` });
+      setStatusMsg({ type: 'ok', text: `Uploaded ${uploadedCount} file(s) to Cloudflare KV (${uploadFolder}).` });
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Upload failed.' });
     } finally {
@@ -81,7 +81,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ isDark }) => {
     setDeleteDialog({
       asset,
       force: false,
-      message: `Delete "${asset.name}" permanently from R2 storage?`,
+      message: `Delete "${asset.name}" permanently from Cloudflare KV storage?`,
     });
   };
 
@@ -184,7 +184,7 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ isDark }) => {
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search R2 media by filename or type..."
+              placeholder="Search KV media by filename or type..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className={`${inputClass} w-full pl-8`}
@@ -203,9 +203,9 @@ export const MediaLibrary: React.FC<MediaLibraryProps> = ({ isDark }) => {
       {/* Asset Browser */}
       <div className={cardClass}>
         {loading ? (
-          <div className="py-10 text-center text-xs text-slate-500">Loading R2 media objects...</div>
+          <div className="py-10 text-center text-xs text-slate-500">Loading KV media objects...</div>
         ) : filtered.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500">No media assets found in R2.</div>
+          <div className="py-10 text-center text-xs text-slate-500">No media assets found in KV.</div>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {filtered.map((item) => (

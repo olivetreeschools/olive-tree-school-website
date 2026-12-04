@@ -44,7 +44,6 @@ export const AdminLayout: React.FC = () => {
   const [editorDirty, setEditorDirty] = useState(false);
 
   const isDark = adminTheme === 'dark';
-  const role = adminUser?.role || 'super_admin';
 
   const toggleTheme = () => {
     const next = adminTheme === 'light' ? 'dark' : 'light';
@@ -77,8 +76,7 @@ export const AdminLayout: React.FC = () => {
 
   const visibleItems = ADMIN_NAV_ITEMS.filter(
     (item) =>
-      item.allowedRoles.includes(role) &&
-      (!navSearch.trim() || item.label.toLowerCase().includes(navSearch.trim().toLowerCase()))
+      !navSearch.trim() || item.label.toLowerCase().includes(navSearch.trim().toLowerCase())
   );
 
   const activeMeta = ADMIN_NAV_ITEMS.find((i) => i.id === activeTab) || ADMIN_NAV_ITEMS[0];
@@ -336,7 +334,7 @@ export const AdminLayout: React.FC = () => {
         {storageMode === 'unconfigured' && (
           <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Cloudflare R2 binding (<code>OTS_BUCKET</code>) is not configured.</span>
+            <span>Cloudflare Workers KV binding (<code>OTS_KV</code>) is not configured.</span>
           </div>
         )}
 
@@ -362,8 +360,7 @@ export const AdminLayout: React.FC = () => {
           {activeTab === 'visits' && <EnquiryManager key="visit" mode="visit" isDark={isDark} />}
           {activeTab === 'media' && <MediaLibrary isDark={isDark} />}
           {activeTab === 'seo' && <SeoManager isDark={isDark} onDirtyChange={setEditorDirty} />}
-          {(activeTab === 'staff' ||
-            activeTab === 'activity' ||
+          {(activeTab === 'activity' ||
             activeTab === 'backups' ||
             activeTab === 'revisions' ||
             activeTab === 'settings') && (
@@ -376,7 +373,6 @@ export const AdminLayout: React.FC = () => {
         open={searchModalOpen}
         onClose={() => setSearchModalOpen(false)}
         onNavigate={handleNavigate}
-        userRole={role}
         isDark={isDark}
       />
     </div>

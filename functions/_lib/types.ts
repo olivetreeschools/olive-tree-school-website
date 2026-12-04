@@ -1,59 +1,53 @@
-export interface R2ObjectBodyLike {
-  arrayBuffer(): Promise<ArrayBuffer>;
-  text(): Promise<string>;
-  json<T = unknown>(): Promise<T>;
-  httpMetadata?: {
-    contentType?: string;
-    cacheControl?: string;
-  };
-  size?: number;
-  etag?: string;
+export interface KVListKeyLike<M = Record<string, unknown>> {
+  name: string;
+  expiration?: number;
+  metadata?: M;
 }
 
-export interface R2PutOptionsLike {
-  httpMetadata?: {
-    contentType?: string;
-    cacheControl?: string;
-  };
-  customMetadata?: Record<string, string>;
-}
-
-export interface R2ListResultLike {
-  objects: Array<{
-    key: string;
-    size: number;
-    uploaded: Date;
-    httpMetadata?: { contentType?: string };
-  }>;
-  truncated: boolean;
+export interface KVListResultLike<M = Record<string, unknown>> {
+  keys: Array<KVListKeyLike<M>>;
+  list_complete: boolean;
   cursor?: string;
 }
 
-export interface R2BucketLike {
-  get(key: string): Promise<R2ObjectBodyLike | null>;
-  put(key: string, value: string | ArrayBuffer | Uint8Array | ReadableStream, options?: R2PutOptionsLike): Promise<unknown>;
-  delete(key: string | string[]): Promise<void>;
-  list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<R2ListResultLike>;
+export interface KVPutOptionsLike {
+  expiration?: number;
+  expirationTtl?: number;
+  metadata?: Record<string, unknown>;
 }
 
 export interface KVNamespaceLike {
-  get(key: string, type?: 'text' | 'json'): Promise<any>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  get(key: string, type?: 'text' | 'json' | 'arrayBuffer' | 'stream'): Promise<any>;
+  getWithMetadata?<M = Record<string, unknown>>(
+    key: string,
+    type?: 'text' | 'json' | 'arrayBuffer' | 'stream'
+  ): Promise<{ value: any; metadata: M | null }>;
+  put(
+    key: string,
+    value: string | ArrayBuffer | ArrayBufferView | ReadableStream,
+    options?: KVPutOptionsLike
+  ): Promise<void>;
   delete(key: string): Promise<void>;
+  list?<M = Record<string, unknown>>(options?: {
+    prefix?: string;
+    limit?: number;
+    cursor?: string;
+  }): Promise<KVListResultLike<M>>;
 }
 
 export interface Env {
-  OTS_BUCKET?: R2BucketLike;
+  OTS_KV?: KVNamespaceLike;
   OTS_CACHE?: KVNamespaceLike;
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD_HASH?: string;
-  STAFF_ACCOUNTS_JSON?: string;
   AUTH_SECRET?: string;
   STORAGE_MODE?: string;
   CF_PAGES?: string;
+  MAX_IMAGE_BYTES?: string;
+  MAX_PDF_BYTES?: string;
 }
 
-export type AdminRole = 'super_admin' | 'editor' | 'admissions_staff';
+export type AdminRole = 'admin';
 
 export interface SessionPayload {
   sub: string;

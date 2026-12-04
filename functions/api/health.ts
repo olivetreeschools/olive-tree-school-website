@@ -1,17 +1,15 @@
-import type { AuditLogEntry, PagesContextLike } from '../_lib/types.ts';
+import type { PagesContextLike } from '../_lib/types.ts';
 import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { getStorageMode } from '../_lib/storage.ts';
+import { getStorageMode, listAllKVKeys, readAuditLogs } from '../_lib/storage.ts';
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
   const storageMode = getStorageMode(env);
-  const r2Connected = Boolean(env.OTS_BUCKET);
-  const kvConfigured = Boolean(env.OTS_CACHE);
+  const kvConnected = Boolean(env.OTS_KV);
+  const kvConfigured = kvConnected || Boolean(env.OTS_CACHE);
   const authConfigured = Boolean(env.AUTH_SECRET && env.ADMIN_PASSWORD_HASH);
 
   let lastBackupAt: string | null = null;
@@ -19,20 +17,22 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
   let recentAuditCount = 0;
   let storageError: string | null = null;
 
-  if (env.OTS_BUCKET) {
+  if (env.OTS_KV) {
     try {
-      const backups = await env.OTS_BUCKET.list({ prefix: 'backups/', limit: 50 });
-      totalBackups = backups.objects.length;
-      if (backups.objects.length > 0) {
-        const sorted = [...backups.objects].sort((a, b) => b.key.localeCompare(a.key));
-        const latest = sorted[0].uploaded;
-        lastBackupAt = latest instanceof Date ? latest.toISOString() : String(latest);
+      const backups = await listAllKVKeys<{ createdAt?: string }>(env.OTS_KV, 'backups:', 100);
+      totalBackups = backups.length;
+      if (backups.length > 0) {
+        const sorted = [...backups].sort((a, b) => b.name.localeCompare(a.name));
+        lastBackupAt = sorted[0].metadata?.createdAt || null;
+        if (!lastBackupAt) {
+          const latest = await env.OTS_KV.get(sorted[0].name, 'json');
+          if (latest && typeof latest === 'object' && 'createdAt' in latest) {
+            lastBackupAt = String((latest as { createdAt?: string }).createdAt || '');
+          }
+        }
       }
-      const auditObj = await env.OTS_BUCKET.get('audit/log.json');
-      if (auditObj) {
-        const logs = await auditObj.json<AuditLogEntry[]>();
-        recentAuditCount = Array.isArray(logs) ? logs.length : 0;
-      }
+      const auditSummary = await readAuditLogs(env, { page: 1, pageSize: 1 });
+      recentAuditCount = auditSummary.total;
     } catch (err: any) {
       storageError = err?.message || 'Storage health check failed.';
     }
@@ -42,8 +42,8 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     success: true,
     health: {
       storageMode,
-      isProductionCloudflare: storageMode === 'cloudflare-r2',
-      r2Connected,
+      isProductionCloudflare: storageMode === 'cloudflare-kv',
+      kvConnected,
       kvConfigured,
       authConfigured,
       lastBackupAt,
@@ -54,4 +54,3 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     },
   });
 }
-

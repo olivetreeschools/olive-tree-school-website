@@ -37,3 +37,4 @@ scratch/
 !.dev.vars.example
 .wrangler/
 .wrangler-local-r2/
+.wrangler-local-kv/

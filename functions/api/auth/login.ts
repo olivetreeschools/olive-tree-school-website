@@ -26,7 +26,7 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
   }
 
   const ip = getClientIp(request);
-  const rate = checkLoginRateLimit(ip);
+  const rate = await checkLoginRateLimit(env, ip);
   if (!rate.allowed) {
     return jsonResponse(
       {
@@ -54,51 +54,28 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     return jsonResponse({ success: false, error: 'Username and password are required.' }, 400);
   }
 
-  let matchedRole: 'super_admin' | 'editor' | 'admissions_staff' | null = null;
-  if (username === expectedUser && (await verifyPassword(password, env.ADMIN_PASSWORD_HASH))) {
-    matchedRole = 'super_admin';
-  } else if (env.STAFF_ACCOUNTS_JSON) {
-    try {
-      const parsed = JSON.parse(env.STAFF_ACCOUNTS_JSON) as Array<{
-        username?: string;
-        passwordHash?: string;
-        role?: 'super_admin' | 'editor' | 'admissions_staff';
-      }>;
-      if (Array.isArray(parsed)) {
-        const found = parsed.find((a) => a && a.username?.trim() === username && a.passwordHash);
-        if (
-          found &&
-          found.passwordHash &&
-          (found.role === 'super_admin' || found.role === 'editor' || found.role === 'admissions_staff') &&
-          (await verifyPassword(password, found.passwordHash))
-        ) {
-          matchedRole = found.role;
-        }
-      }
-    } catch {
-      // Ignore malformed optional STAFF_ACCOUNTS_JSON
-    }
-  }
+  const isValidAdmin =
+    username === expectedUser && (await verifyPassword(password, env.ADMIN_PASSWORD_HASH));
 
-  if (!matchedRole) {
-    recordFailedLogin(ip);
+  if (!isValidAdmin) {
+    await recordFailedLogin(env, ip);
     return jsonResponse(
       { success: false, code: 'INVALID_CREDENTIALS', error: 'Invalid username or password.' },
       401
     );
   }
 
-  clearLoginAttempts(ip);
+  await clearLoginAttempts(env, ip);
   const { cookies, csrfToken, payload } = await createSessionCookies(
     request,
     env,
     username,
-    matchedRole
+    'admin'
   );
 
   await appendAuditLog(env, {
     actor: username,
-    role: matchedRole,
+    role: 'admin',
     action: 'LOGIN',
     target: 'auth',
     details: `Authenticated (${getStorageMode(env)})`,

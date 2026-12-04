@@ -21,6 +21,9 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('home');
+  const [isScrolled, setIsScrolled] = useState(
+    typeof window !== 'undefined' ? window.scrollY > 12 : false
+  );
   const [isXl, setIsXl] = useState(
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : false
   );
@@ -28,6 +31,14 @@ export const Navbar: React.FC = () => {
     typeof window !== 'undefined' ? window.innerWidth >= 1536 : false
   );
   const moreRef = useRef<HTMLDivElement>(null);
+
+  // Track scroll position for subtle sticky navbar elevation
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   // Track window resize to adapt "More" dropdown and nav link visibility dynamically
   useEffect(() => {
@@ -181,10 +192,12 @@ export const Navbar: React.FC = () => {
     setMobileMenuOpen(false);
     setIsMoreOpen(false);
     const targetId = href.replace('#', '');
-    const element = document.getElementById(targetId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+    requestAnimationFrame(() => {
+      const element = document.getElementById(targetId);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
   };
 
   const isSecondaryActive = secondaryNavLinks.some((l) => {
@@ -193,9 +206,13 @@ export const Navbar: React.FC = () => {
 
   return (
     <header
-      className={`w-full sticky top-0 z-50 backdrop-blur-md transition-colors duration-200 overflow-x-clip ${
+      className={`w-full sticky top-0 z-50 backdrop-blur-md transition-all duration-200 overflow-x-clip ${
         theme === 'dark'
-          ? 'bg-[#0E1714]/95 border-b border-[#243B32] text-[#F3F7F4]'
+          ? isScrolled
+            ? 'bg-[#0E1714]/98 border-b border-[#243B32] text-[#F3F7F4] shadow-lg shadow-black/30'
+            : 'bg-[#0E1714]/95 border-b border-[#243B32] text-[#F3F7F4]'
+          : isScrolled
+          ? 'bg-white/98 border-b border-slate-200/90 text-slate-900 shadow-md shadow-slate-900/8'
           : 'bg-white/95 border-b border-slate-200 text-slate-900 shadow-xs'
       }`}
     >

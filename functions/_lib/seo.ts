@@ -123,7 +123,7 @@ export async function getPublishedSeoBundle(env: Env): Promise<{
     address: 'Chinayya Layout, Behind Janipoonthattam, Kaspa, Vellore, Tamil Nadu 632001',
   };
 
-  if (env.OTS_BUCKET) {
+  if (env.OTS_KV) {
     try {
       const seoDoc = await readContentDoc<Partial<PublishedSeoConfig>>(env, 'seo');
       if (seoDoc?.data) {

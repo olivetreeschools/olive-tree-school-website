@@ -1,5 +1,4 @@
 import type {
-  AdminRole,
   AdminUser,
   AuditLogEntry,
   BackupObjectInfo,
@@ -217,6 +216,11 @@ export const AdmissionEnquiryService = {
       body: JSON.stringify({ ids, type: 'admission', status }),
     });
   },
+  async delete(id: string): Promise<{ success: boolean; deleted: string }> {
+    return apiRequest(`/api/enquiries?type=admission&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
   getCsvExportUrl(): string {
     return '/api/enquiries?type=admission&format=csv';
   },
@@ -273,32 +277,87 @@ export const CampusVisitService = {
       body: JSON.stringify({ ids, type: 'visit', status }),
     });
   },
+  async delete(id: string): Promise<{ success: boolean; deleted: string }> {
+    return apiRequest(`/api/enquiries?type=visit&id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
   getCsvExportUrl(): string {
     return '/api/enquiries?type=visit&format=csv';
   },
 };
 
+export interface BackupInspection {
+  schemaVersion: number;
+  createdAt: string;
+  createdBy: string;
+  sections: string[];
+  sectionCount: number;
+  mediaCount: number;
+  totalMediaBytes: number;
+  valid: boolean;
+  newerSections: Array<{ section: string; currentVersion: number; backupVersion: number }>;
+  collidingMedia: string[];
+  requiredMediaForSelected: string[];
+}
+
+export interface RestoreResult {
+  success: boolean;
+  schemaVersion?: number;
+  restoredSections: string[];
+  restoredMedia?: string[];
+  verified?: boolean;
+  rolledBack?: string[];
+  unresolved?: string[];
+}
+
 export const BackupService = {
   async list(): Promise<{
     success: boolean;
-    backups: BackupObjectInfo[];
+    backups: Array<
+      BackupObjectInfo & {
+        schemaVersion?: number;
+        sectionCount?: number;
+        mediaCount?: number;
+        totalMediaBytes?: number;
+        validated?: boolean;
+      }
+    >;
     revisions: BackupObjectInfo[];
   }> {
     return apiRequest('/api/backups');
   },
-  async createBackup(): Promise<{ success: boolean; key: string }> {
+  async createBackup(): Promise<{
+    success: boolean;
+    key: string;
+    schemaVersion?: number;
+    sectionCount?: number;
+    mediaCount?: number;
+    totalMediaBytes?: number;
+  }> {
     return apiRequest('/api/backups', {
       method: 'POST',
       body: JSON.stringify({ action: 'create' }),
     });
   },
-  async restoreBackup(
-    key: string,
-    confirmOverwrite = false
-  ): Promise<{ success: boolean; restoredSections: string[] }> {
+  async inspectBackup(params: {
+    key?: string;
+    bundle?: unknown;
+    selectedSections?: string[];
+  }): Promise<{ success: boolean; inspection: BackupInspection }> {
     return apiRequest('/api/backups', {
       method: 'POST',
-      body: JSON.stringify({ action: 'restore_backup', key, confirmOverwrite }),
+      body: JSON.stringify({ action: 'inspect', ...params }),
+    });
+  },
+  async restoreBackup(
+    key: string,
+    confirmOverwrite = false,
+    selectedSections?: string[]
+  ): Promise<RestoreResult> {
+    return apiRequest('/api/backups', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'restore_backup', key, confirmOverwrite, selectedSections }),
     });
   },
   async restoreRevision(key: string): Promise<{ success: boolean; restored: ContentSectionKey }> {
@@ -309,28 +368,53 @@ export const BackupService = {
   },
   async importBundle(
     bundle: unknown,
-    confirmOverwrite = false
-  ): Promise<{ success: boolean; restoredSections: string[] }> {
+    confirmOverwrite = false,
+    selectedSections?: string[]
+  ): Promise<RestoreResult> {
     return apiRequest('/api/backups', {
       method: 'POST',
-      body: JSON.stringify({ action: 'import', bundle, confirmOverwrite }),
+      body: JSON.stringify({ action: 'import', bundle, confirmOverwrite, selectedSections }),
     });
   },
   async deleteBackup(key: string): Promise<{ success: boolean; deleted: string }> {
     return apiRequest(`/api/backups?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
   },
-  getExportUrl(): string {
-    return '/api/backups?export=all';
+  getExportUrl(key?: string): string {
+    return key
+      ? `/api/backups?export=backup&key=${encodeURIComponent(key)}`
+      : '/api/backups?export=all';
   },
-  async getAuditLogs(): Promise<{ success: boolean; storageMode: StorageMode; logs: AuditLogEntry[] }> {
-    return apiRequest('/api/audit');
+  async getAuditLogs(params?: {
+    search?: string;
+    action?: string;
+    sort?: 'newest' | 'oldest';
+    page?: number;
+    pageSize?: number;
+  }): Promise<{
+    success: boolean;
+    storageMode: StorageMode;
+    logs: AuditLogEntry[];
+    total?: number;
+    page?: number;
+    pageSize?: number;
+    totalPages?: number;
+    actions?: string[];
+  }> {
+    const qs = new URLSearchParams();
+    if (params?.search) qs.set('search', params.search);
+    if (params?.action && params.action !== 'all') qs.set('action', params.action);
+    if (params?.sort) qs.set('sort', params.sort);
+    if (params?.page) qs.set('page', String(params.page));
+    if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+    const query = qs.toString();
+    return apiRequest(query ? `/api/audit?${query}` : '/api/audit');
   },
 };
 
 export interface HealthStatus {
   storageMode: StorageMode;
   isProductionCloudflare: boolean;
-  r2Connected: boolean;
+  kvConnected?: boolean;
   kvConfigured: boolean;
   authConfigured: boolean;
   lastBackupAt: string | null;
@@ -354,14 +438,6 @@ export const SystemService = {
   },
   async globalSearch(q: string): Promise<{ success: boolean; results: GlobalSearchResult[] }> {
     return apiRequest(`/api/search?q=${encodeURIComponent(q)}`);
-  },
-  async getStaff(): Promise<{
-    success: boolean;
-    currentUser: AdminUser;
-    accounts: Array<{ username: string; role: AdminRole; source: string }>;
-    multiUserSupportedViaSecrets: boolean;
-  }> {
-    return apiRequest('/api/staff');
   },
 };
 

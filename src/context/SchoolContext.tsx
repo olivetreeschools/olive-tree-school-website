@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { getInterpolatedTranslations } from '../data/translations';
 import { defaultGalleryPhotos } from '../data/defaultGallery';
+import { sanitizeGalleryPhotos } from '../utils/gallery';
 import {
   AuthenticationService,
   GalleryService,
@@ -159,7 +160,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [theme]);
 
-  // 2. Shared Content State (Backed by Cloudflare R2 / Local Dev R2 Adapter)
+  // 2. Shared Content State (Backed by Cloudflare Workers KV / Local Dev KV Adapter)
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(defaultGalleryPhotos);
@@ -228,10 +229,13 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setNotices(overrides.notices);
       }
       if (Array.isArray(overrides.gallery) && overrides.gallery.length > 0) {
-        setGalleryPhotos(overrides.gallery);
+        const sanitized = sanitizeGalleryPhotos(overrides.gallery);
+        if (sanitized.length > 0) {
+          setGalleryPhotos(sanitized);
+        }
       }
     } catch {
-      // Graceful fallback to static defaults when R2 is not yet initialized
+      // Graceful fallback to static defaults when Workers KV is not yet initialized
     }
   }, []);
 
@@ -308,7 +312,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setMeta('meta[name="twitter:image"]', 'content', langSeo?.twitterImage || langSeo?.ogImage);
   }, [language, siteConfig.admissionYear, publishedOverrides.seo]);
 
-  // Dynamically interpolated trilingual schema + R2 published content overrides
+  // Dynamically interpolated trilingual schema + Workers KV published content overrides
   const t = useMemo(() => {
     const base = getInterpolatedTranslations(language, siteConfig);
     const langOverrides: Partial<TranslationSchema> = {};
@@ -333,7 +337,8 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (gradeOv) langOverrides.grades = gradeOv;
 
     const trOv = publishedOverrides.translations?.[language];
-    const mergedWithTranslations = trOv ? deepMerge(base, trOv) : base;
+    const normalizedTrOv = trOv && !trOv.nav ? { nav: trOv } : trOv;
+    const mergedWithTranslations = normalizedTrOv ? deepMerge(base, normalizedTrOv) : base;
 
     return deepMerge(mergedWithTranslations, langOverrides);
   }, [language, siteConfig, publishedOverrides]);
@@ -350,7 +355,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await SiteConfigService.save({
         data: updated,
         status: 'published',
-        expectedVersion: sectionVersions.siteConfig,
+        expectedVersion: sectionVersions.siteConfig ?? 0,
       });
       if (res.success && res.doc) {
         setSiteConfig(res.doc.data);
@@ -369,7 +374,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await NoticeService.save({
         data: updatedList,
         status: 'published',
-        expectedVersion: sectionVersions.notices,
+        expectedVersion: sectionVersions.notices ?? 0,
       });
       if (res.doc) {
         setSectionVersions((prev) => ({ ...prev, notices: res.doc.version }));
@@ -408,7 +413,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const res = await GalleryService.save({
         data: updatedList,
         status: 'published',
-        expectedVersion: sectionVersions.gallery,
+        expectedVersion: sectionVersions.gallery ?? 0,
       });
       if (res.doc) {
         setSectionVersions((prev) => ({ ...prev, gallery: res.doc.version }));

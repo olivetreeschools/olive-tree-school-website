@@ -221,7 +221,7 @@ export const translations: Record<Language, TranslationSchema> = {
       uploadHint: 'Image will be automatically optimized to a lightweight Base64 format and saved in your school database.',
       lightboxClose: 'Close Lightbox (Esc)',
       glimpseTitle: 'A Glimpse Into Olive Tree School',
-      viewAllPhotos: 'View All Photos (12)',
+      viewAllPhotos: 'View All Photos',
       showHighlights: 'Back to Curated Highlights',
     },
     faq: {
@@ -493,7 +493,7 @@ export const translations: Record<Language, TranslationSchema> = {
       uploadHint: 'படம் தானாக சுருக்கப்பட்டு உங்கள் பள்ளி நினைவகத்தில் பாதுகாப்பாக சேமிக்கப்படும்.',
       lightboxClose: 'மூடுக (Esc)',
       glimpseTitle: 'ஆலிவ் ட்ரீ பள்ளியின் ஒரு பார்வை',
-      viewAllPhotos: 'அனைத்து புகைப்படங்களையும் காண்க (12)',
+      viewAllPhotos: 'அனைத்து புகைப்படங்களையும் காண்க',
       showHighlights: 'சிறப்புக் காட்சிகளுக்குத் திரும்புக',
     },
     faq: {
@@ -765,7 +765,7 @@ export const translations: Record<Language, TranslationSchema> = {
       uploadHint: 'تصویر کو خودکار طور پر کمپریس کر کے محفوظ کیا جائے گا تاکہ میموری پر بوجھ نہ پڑے۔',
       lightboxClose: 'بند کریں (Esc)',
       glimpseTitle: 'اولیو ٹری اسکول کی ایک جھلک',
-      viewAllPhotos: 'تمام تصاویر دیکھیں (12)',
+      viewAllPhotos: 'تمام تصاویر دیکھیں',
       showHighlights: 'منتخب جھلکیاں دکھائیں',
     },
     faq: {

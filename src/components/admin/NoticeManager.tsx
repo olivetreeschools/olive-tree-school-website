@@ -117,7 +117,7 @@ export const NoticeManager: React.FC<NoticeManagerProps> = ({ isDark }) => {
             }
           : item
       );
-      await saveNoticesList(updatedList, 'Notice updated in R2.');
+      await saveNoticesList(updatedList, 'Notice updated in Cloudflare KV.');
       resetForm();
       return;
     }
@@ -139,7 +139,7 @@ export const NoticeManager: React.FC<NoticeManagerProps> = ({ isDark }) => {
       isPublished,
       isArchived: false,
     };
-    await saveNoticesList([next, ...notices], 'Notice saved to R2.');
+    await saveNoticesList([next, ...notices], 'Notice saved to Cloudflare KV.');
     resetForm();
   };
 
@@ -151,7 +151,7 @@ export const NoticeManager: React.FC<NoticeManagerProps> = ({ isDark }) => {
       const res = await MediaStorageService.uploadFile(file, 'notices');
       setNAttachmentUrl(res.url);
       setNAttachmentName(file.name);
-      setStatusMsg({ type: 'ok', text: `Attached PDF (${file.name}) uploaded to R2.` });
+      setStatusMsg({ type: 'ok', text: `Attached PDF (${file.name}) uploaded to Cloudflare KV.` });
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'PDF upload failed.' });
     } finally {
@@ -275,7 +275,7 @@ export const NoticeManager: React.FC<NoticeManagerProps> = ({ isDark }) => {
       <div className={`${cardClass} space-y-3`}>
         <div className="text-sm font-bold">Stored Notices ({notices.length})</div>
         {notices.length === 0 ? (
-          <p className="text-xs text-slate-500">No notices in R2 yet.</p>
+          <p className="text-xs text-slate-500">No notices in KV yet.</p>
         ) : (
           notices.map((n) => (
             <div key={n.id} className="p-3.5 rounded-lg border border-slate-200 dark:border-[#243B32] flex flex-wrap items-center justify-between gap-3">

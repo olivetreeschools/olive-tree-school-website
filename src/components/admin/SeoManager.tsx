@@ -143,7 +143,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
         data: mode === 'published' ? seoForm : undefined,
         draftData: mode === 'draft' ? seoForm : undefined,
         status: mode,
-        expectedVersion: sectionVersions.seo,
+        expectedVersion: sectionVersions.seo ?? 0,
       });
       await refreshPublicContent();
       setIsDirty(false);
@@ -151,8 +151,8 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
         type: 'ok',
         text:
           mode === 'published'
-            ? 'SEO configuration published live to R2 (crawler HTML, sitemap & JSON-LD updated).'
-            : 'SEO draft saved in R2 (public crawlers still serve previously published SEO).',
+            ? 'SEO configuration published live to Cloudflare KV (crawler HTML, sitemap & JSON-LD updated).'
+            : 'SEO draft saved in Cloudflare KV (public crawlers still serve previously published SEO).',
       });
     } catch (err: any) {
       setStatusMsg({ type: 'err', text: err?.message || 'Failed to save SEO settings.' });
@@ -459,7 +459,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
             <div>
               <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-[#243B32] text-xs font-semibold cursor-pointer">
                 <Upload className="w-3.5 h-3.5 text-[#D97706]" />
-                <span>{uploadingImg ? 'Uploading...' : 'Upload Social Image to R2'}</span>
+                <span>{uploadingImg ? 'Uploading...' : 'Upload Social Image to KV'}</span>
                 <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImg} onChange={handleUploadSocialImage} className="hidden" />
               </label>
               {imageInfo && <p className="text-[11px] text-emerald-600 mt-1">{imageInfo}</p>}
@@ -542,7 +542,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
       <ConfirmDialog
         open={confirmDiscardOpen}
         title="Discard SEO Changes?"
-        message="This will revert your unsaved SEO edits back to the last saved R2 configuration."
+        message="This will revert your unsaved SEO edits back to the last saved KV configuration."
         confirmLabel="Discard Changes"
         isDark={isDark}
         onConfirm={applyDiscard}

@@ -121,8 +121,11 @@ export const AdminCommandDock: React.FC = () => {
   return (
     <>
       {/* Floating Bottom Admin Dock */}
-      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-auto max-w-[96vw]">
-        <div className="bg-[#133829]/95 text-[#FBF9F5] rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-2xl border border-[#E59A23]/30 backdrop-blur-md flex items-center gap-1 sm:gap-2 text-xs">
+      <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-40 w-max max-w-[calc(100vw-1rem)] sm:max-w-[calc(100vw-9.5rem)] xl:max-w-[96vw]">
+        <div
+          className="bg-[#133829]/95 text-[#FBF9F5] rounded-2xl sm:rounded-3xl px-2 py-1.5 sm:px-3.5 sm:py-2 shadow-2xl border border-[#E59A23]/30 backdrop-blur-md flex items-center gap-1.5 sm:gap-2 text-xs w-full overflow-x-auto modal-scroll-hidden whitespace-nowrap"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
           {/* Admin Identity Badge */}
           <div className="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-1 sm:pr-2 border-r border-white/15 shrink-0">
             <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg sm:rounded-xl bg-gradient-to-tr from-[#E59A23] to-amber-200 text-[#133829] flex items-center justify-center font-black shadow-xs shrink-0">
@@ -205,11 +208,11 @@ export const AdminCommandDock: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(true)}
-                className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-semibold bg-white/10 hover:bg-white/15 text-white/80 transition-colors cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl font-semibold bg-white/10 hover:bg-white/15 text-white/80 transition-colors cursor-pointer shrink-0"
                 title="Reset local configuration to verified defaults"
               >
                 <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
-                <span className="hidden lg:inline">Reset Defaults</span>
+                <span>Reset Defaults</span>
               </button>
 
               {/* Logout Button */}

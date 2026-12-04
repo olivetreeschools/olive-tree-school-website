@@ -3,9 +3,12 @@ import type {
   AuditLogEntry,
   ContentSectionKey,
   Env,
-  R2BucketLike,
+  KVListKeyLike,
+  KVNamespaceLike,
   VersionedDocument,
 } from './types.ts';
+
+export const KV_MAX_VALUE_BYTES = 25 * 1024 * 1024; // 25 MiB Cloudflare Workers KV limit
 
 export const VALID_SECTIONS: ContentSectionKey[] = [
   'siteConfig',
@@ -26,57 +29,59 @@ export function isValidSection(value: string): value is ContentSectionKey {
   return (VALID_SECTIONS as string[]).includes(value);
 }
 
-export function requireBucket(env: Env): R2BucketLike {
-  if (!env.OTS_BUCKET) {
+export function requireKV(env: Env): KVNamespaceLike {
+  if (!env.OTS_KV) {
     throw new Error(
-      'Cloudflare R2 binding (OTS_BUCKET) is not configured. Configure OTS_BUCKET in Cloudflare Pages bindings or run local Wrangler/Vite dev storage.'
+      'Cloudflare Workers KV binding (OTS_KV) is not configured. Bind OTS_KV in Cloudflare Pages settings or run local Vite/Wrangler dev storage.'
     );
   }
-  return env.OTS_BUCKET;
+  return env.OTS_KV;
 }
 
-export function getStorageMode(env: Env): 'cloudflare-r2' | 'local-dev-r2' | 'unconfigured' {
-  if (!env.OTS_BUCKET) return 'unconfigured';
-  if (env.STORAGE_MODE === 'local-dev-r2') return 'local-dev-r2';
-  return 'cloudflare-r2';
+export function getStorageMode(env: Env): 'cloudflare-kv' | 'local-dev-kv' | 'unconfigured' {
+  if (!env.OTS_KV) return 'unconfigured';
+  if (env.STORAGE_MODE === 'local-dev-kv') return 'local-dev-kv';
+  return 'cloudflare-kv';
 }
 
 export function contentKey(section: ContentSectionKey): string {
-  return `content/${section}.json`;
+  return `cms:content:${section}`;
+}
+
+export async function listAllKVKeys<M = Record<string, unknown>>(
+  kv: KVNamespaceLike,
+  prefix: string,
+  maxKeys = 1000
+): Promise<Array<KVListKeyLike<M>>> {
+  if (!kv.list) return [];
+  const collected: Array<KVListKeyLike<M>> = [];
+  let cursor: string | undefined;
+
+  while (collected.length < maxKeys) {
+    const res = await kv.list<M>({
+      prefix,
+      limit: Math.min(1000, maxKeys - collected.length),
+      cursor,
+    });
+    if (Array.isArray(res.keys)) {
+      collected.push(...res.keys);
+    }
+    if (res.list_complete || !res.cursor) break;
+    cursor = res.cursor;
+  }
+
+  return collected.slice(0, maxKeys);
 }
 
 export async function readContentDoc<T = unknown>(
   env: Env,
   section: ContentSectionKey
 ): Promise<VersionedDocument<T> | null> {
-  const bucket = requireBucket(env);
-  const cacheKey = `cache:content:${section}`;
-
-  // Optional KV read-through cache for fast public reads
-  if (env.OTS_CACHE) {
-    try {
-      const cached = await env.OTS_CACHE.get(cacheKey, 'json');
-      if (cached && typeof cached === 'object') {
-        return cached as VersionedDocument<T>;
-      }
-    } catch {
-      // Ignore KV cache read error and fall back to R2 source of truth
-    }
-  }
-
-  const obj = await bucket.get(contentKey(section));
-  if (!obj) return null;
-  const parsed = await obj.json<VersionedDocument<T>>();
-
-  if (env.OTS_CACHE) {
-    try {
-      await env.OTS_CACHE.put(cacheKey, JSON.stringify(parsed), { expirationTtl: 60 });
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  return parsed;
+  const kv = requireKV(env);
+  const key = contentKey(section);
+  const parsed = await kv.get(key, 'json');
+  if (!parsed || typeof parsed !== 'object') return null;
+  return parsed as VersionedDocument<T>;
 }
 
 export async function writeContentDoc<T = unknown>(
@@ -89,9 +94,10 @@ export async function writeContentDoc<T = unknown>(
     expectedVersion?: number;
     actor: string;
     role: AdminRole;
+    skipAudit?: boolean;
   }
 ): Promise<{ ok: true; doc: VersionedDocument<T> } | { ok: false; status: number; error: string; currentVersion?: number }> {
-  const bucket = requireBucket(env);
+  const kv = requireKV(env);
   const existing = await readContentDoc<T>(env, section);
   const currentVersion = existing?.version ?? 0;
 
@@ -110,9 +116,14 @@ export async function writeContentDoc<T = unknown>(
 
   // Archive previous version before overwriting
   if (existing) {
-    const revKey = `revisions/${section}/v${String(existing.version).padStart(5, '0')}_${Date.now()}.json`;
-    await bucket.put(revKey, JSON.stringify(existing, null, 2), {
-      httpMetadata: { contentType: 'application/json' },
+    const revKey = `revisions:${section}:v${String(existing.version).padStart(5, '0')}_${Date.now()}`;
+    await kv.put(revKey, JSON.stringify(existing), {
+      metadata: {
+        section,
+        version: existing.version,
+        updatedAt: existing.updatedAt,
+        updatedBy: existing.updatedBy,
+      },
     });
   }
 
@@ -131,50 +142,185 @@ export async function writeContentDoc<T = unknown>(
     draftData: payload.status === 'draft' ? (payload.draftData ?? payload.data) : undefined,
   };
 
-  await bucket.put(contentKey(section), JSON.stringify(nextDoc, null, 2), {
-    httpMetadata: { contentType: 'application/json' },
+  await kv.put(contentKey(section), JSON.stringify(nextDoc), {
+    metadata: {
+      section,
+      version: nextVersion,
+      status: payload.status,
+      updatedAt: now,
+    },
   });
 
-  // Invalidate optional KV cache
-  if (env.OTS_CACHE) {
-    try {
-      await env.OTS_CACHE.delete(`cache:content:${section}`);
-      await env.OTS_CACHE.delete('cache:content:all');
-    } catch {
-      // Non-fatal
-    }
+  if (!payload.skipAudit) {
+    await appendAuditLog(env, {
+      actor: payload.actor,
+      role: payload.role,
+      action: payload.status === 'published' ? 'PUBLISH_CONTENT' : 'SAVE_DRAFT',
+      target: section,
+      details: `Saved v${nextVersion}`,
+    });
   }
-
-  await appendAuditLog(env, {
-    actor: payload.actor,
-    role: payload.role,
-    action: payload.status === 'published' ? 'PUBLISH_CONTENT' : 'SAVE_DRAFT',
-    target: section,
-    details: `Saved v${nextVersion}`,
-  });
 
   return { ok: true, doc: nextDoc };
 }
 
+export const AUDIT_LOG_KEY = 'audit:log'; // Legacy single-key array (read-only migration support)
+export const AUDIT_EVENT_PREFIX = 'audit:events:';
+export const AUDIT_RETENTION_SECONDS = 180 * 24 * 60 * 60; // 180 days automatic KV expiry
+const MAX_AUDIT_SCAN_KEYS = 500; // Bound memory & KV list work per query
+const REVERSE_TS_CEILING = 9_999_999_999_999;
+
+function buildAuditEventKey(nowMs: number, id: string): string {
+  const revTs = String(Math.max(0, REVERSE_TS_CEILING - nowMs)).padStart(13, '0');
+  return `${AUDIT_EVENT_PREFIX}${revTs}_${id}`;
+}
+
+/**
+ * Append an audit event to its own unique KV key (`audit:events:<revTs>_<id>`).
+ * Concurrent calls never overwrite each other and avoid KV's 1 write/sec per-key limit.
+ * Note: KV list() is eventually consistent globally (~up to 60s across PoPs) and
+ * non-transactional, so transient KV failures are caught non-fatally.
+ */
 export async function appendAuditLog(
   env: Env,
   entry: Omit<AuditLogEntry, 'id' | 'timestamp'>
 ): Promise<void> {
   try {
-    const bucket = requireBucket(env);
+    const kv = requireKV(env);
+    const nowMs = Date.now();
+    const uniqueSuffix =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().slice(0, 12)
+        : `${Math.random().toString(36).slice(2, 8)}${Math.random().toString(36).slice(2, 8)}`;
+    const id = `audit-${nowMs}-${uniqueSuffix}`;
     const full: AuditLogEntry = {
-      id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: new Date().toISOString(),
+      id,
+      timestamp: new Date(nowMs).toISOString(),
       ...entry,
     };
-    const obj = await bucket.get('audit/log.json');
-    const existing = obj ? await obj.json<AuditLogEntry[]>() : [];
-    const updated = [full, ...(Array.isArray(existing) ? existing : [])].slice(0, 250);
-    await bucket.put('audit/log.json', JSON.stringify(updated, null, 2), {
-      httpMetadata: { contentType: 'application/json' },
+    const key = buildAuditEventKey(nowMs, id);
+    const detailsTruncated = Boolean(full.details && full.details.length > 180);
+    await kv.put(key, JSON.stringify(full), {
+      expirationTtl: AUDIT_RETENTION_SECONDS,
+      metadata: {
+        id: full.id,
+        timestamp: full.timestamp,
+        actor: full.actor,
+        role: full.role,
+        action: full.action,
+        target: full.target,
+        ...(full.details ? { details: full.details.slice(0, 180) } : {}),
+        ...(detailsTruncated ? { detailsTruncated: true } : {}),
+      },
     });
   } catch {
     // Non-fatal audit write failure
   }
 }
 
+export interface ReadAuditLogsOptions {
+  search?: string;
+  action?: string;
+  sort?: 'newest' | 'oldest';
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ReadAuditLogsResult {
+  logs: AuditLogEntry[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  actions: string[];
+}
+
+export async function readAuditLogs(
+  env: Env,
+  options: ReadAuditLogsOptions = {}
+): Promise<ReadAuditLogsResult> {
+  const kv = requireKV(env);
+  const page = Math.max(1, Math.floor(options.page ?? 1));
+  const pageSize = Math.min(250, Math.max(1, Math.floor(options.pageSize ?? 50)));
+  const sortOrder = options.sort === 'oldest' ? 'oldest' : 'newest';
+  const actionFilter = (options.action || '').trim();
+  const searchQuery = (options.search || '').trim().toLowerCase();
+
+  const [eventKeys, legacyRaw] = await Promise.all([
+    listAllKVKeys<Partial<AuditLogEntry> & { detailsTruncated?: boolean }>(
+      kv,
+      AUDIT_EVENT_PREFIX,
+      MAX_AUDIT_SCAN_KEYS
+    ),
+    kv.get(AUDIT_LOG_KEY, 'json').catch(() => null),
+  ]);
+
+  const byId = new Map<string, AuditLogEntry>();
+
+  const eventEntries = await Promise.all(
+    eventKeys.map(async (k) => {
+      const m = k.metadata;
+      if (m && m.id && m.timestamp && m.actor && m.role && m.action && m.target && !m.detailsTruncated) {
+        return {
+          id: m.id,
+          timestamp: m.timestamp,
+          actor: m.actor,
+          role: m.role,
+          action: m.action,
+          target: m.target,
+          ...(m.details ? { details: m.details } : {}),
+        } as AuditLogEntry;
+      }
+      try {
+        return (await kv.get(k.name, 'json')) as AuditLogEntry | null;
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  for (const item of eventEntries) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+
+  if (Array.isArray(legacyRaw)) {
+    for (const item of legacyRaw as AuditLogEntry[]) {
+      if (item && item.id && !byId.has(item.id)) {
+        byId.set(item.id, item);
+      }
+    }
+  }
+
+  const allEntries = Array.from(byId.values());
+  const actions = Array.from(new Set(allEntries.map((e) => e.action))).sort();
+
+  let filtered = allEntries;
+  if (actionFilter && actionFilter !== 'all') {
+    filtered = filtered.filter((e) => e.action === actionFilter);
+  }
+  if (searchQuery) {
+    filtered = filtered.filter((e) =>
+      `${e.action} ${e.actor} ${e.role} ${e.target} ${e.details || ''}`.toLowerCase().includes(searchQuery)
+    );
+  }
+
+  filtered.sort((a, b) =>
+    sortOrder === 'oldest'
+      ? (a.timestamp || '').localeCompare(b.timestamp || '')
+      : (b.timestamp || '').localeCompare(a.timestamp || '')
+  );
+
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const logs = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  return {
+    logs,
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+    actions,
+  };
+}

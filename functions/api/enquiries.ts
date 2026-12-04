@@ -1,6 +1,7 @@
 import type { PagesContextLike } from '../_lib/types.ts';
-import { jsonResponse, requireAdmin } from '../_lib/auth.ts';
-import { appendAuditLog, requireBucket } from '../_lib/storage.ts';
+import { getClientIp, jsonResponse, requireAdmin } from '../_lib/auth.ts';
+import { checkRateLimit, recordRateLimitHit } from '../_lib/rateLimit.ts';
+import { appendAuditLog, listAllKVKeys, requireKV } from '../_lib/storage.ts';
 
 export type EnquiryStatus =
   | 'new'
@@ -40,13 +41,16 @@ function csvEscape(val: string): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+const ENQUIRY_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 10 * 60 }; // 5 submissions / 10 minutes
+const URL_IN_TEXT_RE = /(?:https?:\/\/|www\.)/i;
+
 export async function onRequestPost(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   let body: Record<string, unknown>;
@@ -56,23 +60,69 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     return jsonResponse({ success: false, error: 'Invalid JSON payload.' }, 400);
   }
 
+  // Honeypot trap for automated bots
+  for (const trapField of ['website', 'honeypot', 'company']) {
+    if (typeof body[trapField] === 'string' && body[trapField].trim().length > 0) {
+      return jsonResponse(
+        { success: false, code: 'INVALID_SUBMISSION', error: 'Invalid enquiry submission.' },
+        400
+      );
+    }
+  }
+
+  const ip = getClientIp(request);
+  const rate = await checkRateLimit(env, 'enquiry', ip, ENQUIRY_RATE_LIMIT);
+  if (!rate.allowed) {
+    return jsonResponse(
+      {
+        success: false,
+        code: 'RATE_LIMITED',
+        error: `Too many enquiry submissions from your network. Please wait ${rate.retryAfterSec}s or contact the school via WhatsApp.`,
+      },
+      429,
+      { 'Retry-After': String(rate.retryAfterSec || ENQUIRY_RATE_LIMIT.windowSeconds) }
+    );
+  }
+
+  if (body.type !== undefined && body.type !== 'admission' && body.type !== 'visit') {
+    return jsonResponse({ success: false, error: 'Invalid enquiry type.' }, 400);
+  }
+
   const type = body.type === 'visit' ? 'visit' : 'admission';
   const parentName = cleanStr(body.parentName, 100);
+  const studentName = type === 'admission' ? cleanStr(body.studentName, 100) : undefined;
   const phone = cleanStr(body.phone, 30);
+  const digits = phone.replace(/\D/g, '');
 
-  if (!parentName || phone.replace(/\D/g, '').length < 10) {
+  if (parentName.length < 2 || URL_IN_TEXT_RE.test(parentName)) {
+    return jsonResponse(
+      { success: false, error: 'Please enter a valid parent/guardian name.' },
+      400
+    );
+  }
+
+  if (type === 'admission' && (!studentName || studentName.length < 2 || URL_IN_TEXT_RE.test(studentName))) {
+    return jsonResponse(
+      { success: false, error: 'Please enter a valid student name.' },
+      400
+    );
+  }
+
+  if (digits.length < 10 || digits.length > 15 || /^(\d)\1{9,}$/.test(digits)) {
     return jsonResponse(
       { success: false, error: 'Parent name and valid 10-digit phone are required.' },
       400
     );
   }
 
+  await recordRateLimitHit(env, 'enquiry', ip, ENQUIRY_RATE_LIMIT);
+
   const now = new Date().toISOString();
   const id = `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const record: EnquiryRecord = {
     id,
     type,
-    studentName: type === 'admission' ? cleanStr(body.studentName, 100) : undefined,
+    studentName,
     age: type === 'admission' ? cleanStr(body.age, 40) : undefined,
     grade: type === 'admission' ? cleanStr(body.grade, 40) : undefined,
     academicYear: type === 'admission' ? cleanStr(body.academicYear, 25) : undefined,
@@ -86,9 +136,9 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
     updatedAt: now,
   };
 
-  const key = `enquiries/${type}/${id}.json`;
-  await bucket.put(key, JSON.stringify(record, null, 2), {
-    httpMetadata: { contentType: 'application/json' },
+  const key = `enquiries:${type}:${id}`;
+  await kv.put(key, JSON.stringify(record), {
+    metadata: { type, status: 'new', createdAt: now },
   });
 
   return jsonResponse({ success: true, id: record.id }, 201);
@@ -96,16 +146,14 @@ export async function onRequestPost(context: PagesContextLike): Promise<Response
 
 export async function onRequestGet(context: PagesContextLike): Promise<Response> {
   const { request, env } = context;
-  const auth = await requireAdmin(request, env, {
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
-  });
+  const auth = await requireAdmin(request, env);
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   const url = new URL(request.url);
@@ -121,22 +169,20 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
 
   const prefix =
     typeFilter === 'admission' || typeFilter === 'visit'
-      ? `enquiries/${typeFilter}/`
-      : 'enquiries/';
+      ? `enquiries:${typeFilter}:`
+      : 'enquiries:';
 
-  const listed = await bucket.list({ prefix, limit: 500 });
-  let records: EnquiryRecord[] = [];
-
-  for (const objMeta of listed.objects) {
-    const obj = await bucket.get(objMeta.key);
-    if (obj) {
+  const keys = await listAllKVKeys(kv, prefix, 500);
+  const fetched = await Promise.all(
+    keys.map(async (k) => {
       try {
-        records.push(await obj.json<EnquiryRecord>());
+        return (await kv.get(k.name, 'json')) as EnquiryRecord | null;
       } catch {
-        // Skip malformed record
+        return null;
       }
-    }
-  }
+    })
+  );
+  let records: EnquiryRecord[] = fetched.filter((r): r is EnquiryRecord => Boolean(r));
 
   if (statusFilter && statusFilter !== 'all') {
     records = records.filter((r) => r.status === statusFilter);
@@ -216,15 +262,14 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
     requireCsrf: true,
-    allowedRoles: ['super_admin', 'editor', 'admissions_staff'],
   });
   if (!auth.ok) return auth.response;
 
-  let bucket;
+  let kv;
   try {
-    bucket = requireBucket(env);
+    kv = requireKV(env);
   } catch (err: any) {
-    return jsonResponse({ success: false, code: 'MISSING_R2_BINDING', error: err.message }, 503);
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
   }
 
   let body: {
@@ -258,10 +303,9 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   const updatedRecords: EnquiryRecord[] = [];
 
   for (const targetId of targetIds) {
-    const key = `enquiries/${body.type}/${targetId}.json`;
-    const obj = await bucket.get(key);
-    if (!obj) continue;
-    const existing = await obj.json<EnquiryRecord>();
+    const key = `enquiries:${body.type}:${targetId}`;
+    const existing = (await kv.get(key, 'json')) as EnquiryRecord | null;
+    if (!existing) continue;
     const updated: EnquiryRecord = {
       ...existing,
       status: body.status && validStatuses.has(body.status) ? body.status : existing.status,
@@ -272,8 +316,8 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
           : existing.followUpDate,
       updatedAt: new Date().toISOString(),
     };
-    await bucket.put(key, JSON.stringify(updated, null, 2), {
-      httpMetadata: { contentType: 'application/json' },
+    await kv.put(key, JSON.stringify(updated), {
+      metadata: { type: body.type, status: updated.status, createdAt: updated.createdAt },
     });
     updatedRecords.push(updated);
   }
@@ -297,3 +341,60 @@ export async function onRequestPatch(context: PagesContextLike): Promise<Respons
   });
 }
 
+export async function onRequestDelete(context: PagesContextLike): Promise<Response> {
+  const { request, env } = context;
+  const auth = await requireAdmin(request, env, {
+    requireCsrf: true,
+  });
+  if (!auth.ok) return auth.response;
+
+  let kv;
+  try {
+    kv = requireKV(env);
+  } catch (err: any) {
+    return jsonResponse({ success: false, code: 'MISSING_KV_BINDING', error: err.message }, 503);
+  }
+
+  const url = new URL(request.url);
+  let id = (url.searchParams.get('id') || '').trim();
+  let type = (url.searchParams.get('type') || '').trim();
+
+  if (!id || !type) {
+    try {
+      const body = (await request.json()) as { id?: string; type?: string };
+      if (!id && typeof body.id === 'string') id = body.id.trim();
+      if (!type && typeof body.type === 'string') type = body.type.trim();
+    } catch {
+      // No JSON body
+    }
+  }
+
+  if (
+    !id ||
+    id.includes('..') ||
+    id.includes('/') ||
+    id.includes('\\') ||
+    (type !== 'admission' && type !== 'visit')
+  ) {
+    return jsonResponse({ success: false, error: 'Valid enquiry id and type are required.' }, 400);
+  }
+
+  const key = `enquiries:${type}:${id}`;
+  const existing = (await kv.get(key, 'json')) as EnquiryRecord | null;
+  if (!existing) {
+    return jsonResponse({ success: false, error: 'Enquiry record not found.' }, 404);
+  }
+
+  await kv.delete(key);
+  await appendAuditLog(env, {
+    actor: auth.session.sub,
+    role: auth.session.role,
+    action: 'DELETE_ENQUIRY',
+    target: `${type}:${id}`,
+    details: existing.studentName
+      ? `${existing.studentName} (${existing.parentName})`
+      : existing.parentName,
+  });
+
+  return jsonResponse({ success: true, deleted: id, type });
+}

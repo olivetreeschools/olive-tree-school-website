@@ -5,7 +5,7 @@ import {
   getStorageMode,
   isValidSection,
   readContentDoc,
-  requireBucket,
+  requireKV,
   writeContentDoc,
 } from '../../_lib/storage.ts';
 
@@ -26,9 +26,9 @@ export async function onRequestGet(context: PagesContextLike): Promise<Response>
     return jsonResponse(
       {
         success: false,
-        code: 'MISSING_R2_BINDING',
+        code: 'MISSING_KV_BINDING',
         storageMode,
-        error: 'Cloudflare R2 binding (OTS_BUCKET) is not configured.',
+        error: 'Cloudflare Workers KV binding (OTS_KV) is not configured.',
       },
       503
     );
@@ -102,15 +102,14 @@ export async function onRequestPut(context: PagesContextLike): Promise<Response>
   const { request, env } = context;
   const auth = await requireAdmin(request, env, {
     requireCsrf: true,
-    allowedRoles: ['super_admin', 'editor'],
   });
   if (!auth.ok) return auth.response;
 
   try {
-    requireBucket(env);
+    requireKV(env);
   } catch (err: any) {
     return jsonResponse(
-      { success: false, code: 'MISSING_R2_BINDING', error: err.message },
+      { success: false, code: 'MISSING_KV_BINDING', error: err.message },
       503
     );
   }

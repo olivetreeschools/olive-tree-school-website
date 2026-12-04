@@ -197,7 +197,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigate, isDark
           <div className="flex items-center justify-between mb-3">
             <div>
               <h3 className="text-sm font-bold">7-Day Enquiries &amp; Visits</h3>
-              <p className="text-[11px] text-slate-500">Live R2 enquiry timestamps</p>
+              <p className="text-[11px] text-slate-500">Live KV enquiry timestamps</p>
             </div>
             <div className="flex items-center gap-3 text-[11px]">
               <span className="inline-flex items-center gap-1">
@@ -210,7 +210,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigate, isDark
           </div>
           {totalEnq === 0 && !loading ? (
             <div className="h-36 flex items-center justify-center text-xs text-slate-500 border border-dashed rounded-lg border-slate-200 dark:border-[#243B32]">
-              No enquiry records in R2 yet.
+              No enquiry records in KV yet.
             </div>
           ) : (
             <svg viewBox="0 0 280 120" className="w-full h-36" role="img" aria-label="7-Day Enquiries Chart">

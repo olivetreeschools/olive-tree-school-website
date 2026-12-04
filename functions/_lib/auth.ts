@@ -1,14 +1,12 @@
 import type { AdminRole, Env, SessionPayload } from './types.ts';
 import { generateRandomHex, signSession, verifySession } from './crypto.ts';
+import { checkRateLimit, clearRateLimit, recordRateLimitHit } from './rateLimit.ts';
 
 export const SESSION_COOKIE_NAME = 'ots_session';
 export const CSRF_COOKIE_NAME = 'ots_csrf';
 export const SESSION_TTL_SECONDS = 60 * 60 * 8; // 8 hours
 
-// In-memory IP login rate limiter per Worker isolate (5 attempts / 10 minutes)
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-const MAX_ATTEMPTS = 5;
-const WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_RATE_LIMIT = { maxAttempts: 5, windowSeconds: 10 * 60 }; // 5 attempts / 10 minutes
 
 export function getClientIp(request: Request): string {
   return (
@@ -18,30 +16,20 @@ export function getClientIp(request: Request): string {
   );
 }
 
-export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec?: number } {
-  const now = Date.now();
-  const rec = loginAttempts.get(ip);
-  if (!rec || now > rec.resetAt) {
-    return { allowed: true };
-  }
-  if (rec.count >= MAX_ATTEMPTS) {
-    return { allowed: false, retryAfterSec: Math.ceil((rec.resetAt - now) / 1000) };
-  }
-  return { allowed: true };
+export async function checkLoginRateLimit(
+  env: Env,
+  ip: string
+): Promise<{ allowed: boolean; retryAfterSec?: number }> {
+  const res = await checkRateLimit(env, 'login', ip, LOGIN_RATE_LIMIT);
+  return { allowed: res.allowed, retryAfterSec: res.retryAfterSec };
 }
 
-export function recordFailedLogin(ip: string): void {
-  const now = Date.now();
-  const rec = loginAttempts.get(ip);
-  if (!rec || now > rec.resetAt) {
-    loginAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
-  } else {
-    rec.count += 1;
-  }
+export async function recordFailedLogin(env: Env, ip: string): Promise<void> {
+  await recordRateLimitHit(env, 'login', ip, LOGIN_RATE_LIMIT);
 }
 
-export function clearLoginAttempts(ip: string): void {
-  loginAttempts.delete(ip);
+export async function clearLoginAttempts(env: Env, ip: string): Promise<void> {
+  await clearRateLimit(env, 'login', ip);
 }
 
 export function parseCookies(request: Request): Record<string, string> {
@@ -83,7 +71,7 @@ export async function createSessionCookies(
   request: Request,
   env: Env,
   username: string,
-  role: AdminRole = 'super_admin'
+  role: AdminRole = 'admin'
 ): Promise<{ cookies: string[]; csrfToken: string; payload: SessionPayload }> {
   if (!env.AUTH_SECRET) {
     throw new Error('AUTH_SECRET is not configured in environment secrets.');
@@ -127,37 +115,22 @@ export function clearSessionCookies(request: Request): string[] {
   ];
 }
 
-interface RevokedSessionEntry {
-  jti: string;
-  exp: number;
-}
-
-const REVOKED_SESSIONS_KEY = 'auth/revoked-sessions.json';
-
 export async function revokeSession(env: Env, session: SessionPayload): Promise<void> {
   if (!session.jti) return;
   const now = Date.now();
-  if (env.OTS_CACHE) {
+  const ttl = Math.max(60, Math.ceil((session.exp - now) / 1000));
+  const revokedKey = `auth:revoked:${session.jti}`;
+
+  if (env.OTS_KV) {
     try {
-      const ttl = Math.max(60, Math.ceil((session.exp - now) / 1000));
-      await env.OTS_CACHE.put(`revoked:${session.jti}`, '1', { expirationTtl: ttl });
+      await env.OTS_KV.put(revokedKey, '1', { expirationTtl: ttl });
     } catch {
-      // Fall through to bucket
+      // Fall through
     }
   }
-  if (env.OTS_BUCKET) {
+  if (env.OTS_CACHE) {
     try {
-      const obj = await env.OTS_BUCKET.get(REVOKED_SESSIONS_KEY);
-      const existing = obj ? await obj.json<RevokedSessionEntry[]>() : [];
-      const pruned = (Array.isArray(existing) ? existing : []).filter(
-        (entry) => entry && typeof entry.exp === 'number' && entry.exp > now
-      );
-      if (!pruned.some((entry) => entry.jti === session.jti)) {
-        pruned.push({ jti: session.jti, exp: session.exp });
-      }
-      await env.OTS_BUCKET.put(REVOKED_SESSIONS_KEY, JSON.stringify(pruned), {
-        httpMetadata: { contentType: 'application/json' },
-      });
+      await env.OTS_CACHE.put(`revoked:${session.jti}`, '1', { expirationTtl: ttl });
     } catch {
       // Non-fatal
     }
@@ -166,23 +139,20 @@ export async function revokeSession(env: Env, session: SessionPayload): Promise<
 
 export async function isSessionRevoked(env: Env, jti?: string): Promise<boolean> {
   if (!jti) return false;
+  if (env.OTS_KV) {
+    try {
+      const hit = await env.OTS_KV.get(`auth:revoked:${jti}`, 'text');
+      if (hit) return true;
+    } catch {
+      // Fall through
+    }
+  }
   if (env.OTS_CACHE) {
     try {
       const hit = await env.OTS_CACHE.get(`revoked:${jti}`, 'text');
       if (hit) return true;
     } catch {
-      // Fall through to bucket
-    }
-  }
-  if (env.OTS_BUCKET) {
-    try {
-      const obj = await env.OTS_BUCKET.get(REVOKED_SESSIONS_KEY);
-      if (!obj) return false;
-      const list = await obj.json<RevokedSessionEntry[]>();
-      const now = Date.now();
-      return Array.isArray(list) && list.some((e) => e.jti === jti && e.exp > now);
-    } catch {
-      return false;
+      // Non-fatal
     }
   }
   return false;
@@ -205,7 +175,7 @@ export async function getAuthenticatedSession(
 export async function requireAdmin(
   request: Request,
   env: Env,
-  options: { requireCsrf?: boolean; allowedRoles?: AdminRole[] } = {}
+  options: { requireCsrf?: boolean } = {}
 ): Promise<{ ok: true; session: SessionPayload } | { ok: false; response: Response }> {
   if (!env.AUTH_SECRET || !env.ADMIN_PASSWORD_HASH) {
     return {
@@ -229,16 +199,6 @@ export async function requireAdmin(
       response: jsonResponse(
         { success: false, code: 'UNAUTHORIZED', error: 'Authentication required.' },
         401
-      ),
-    };
-  }
-
-  if (options.allowedRoles && !options.allowedRoles.includes(session.role)) {
-    return {
-      ok: false,
-      response: jsonResponse(
-        { success: false, code: 'FORBIDDEN', error: 'Insufficient role permissions.' },
-        403
       ),
     };
   }
