@@ -687,7 +687,8 @@ export const CampusGallery: React.FC = () => {
                       >
                         <img
                           src={photo.url}
-                          alt={caption}
+                          alt={getLocalizedAlt(photo)}
+                          title={photo.title || caption}
                           loading="lazy"
                           decoding="async"
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
