@@ -397,7 +397,7 @@ export const CampusGallery: React.FC = () => {
                       />
 
                       {/* Gradient Overlay on Hover */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
+                      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
                         <div className="w-full flex items-center justify-between text-white">
                           <span className="text-xs font-bold flex items-center gap-1.5">
                             <Maximize2 className="w-4 h-4 text-amber-300" />
@@ -463,7 +463,13 @@ export const CampusGallery: React.FC = () => {
                     onClick={() => openLightbox(curatedPhotos[currentSlide])}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Enlarge photo: ${getLocalizedCaption(curatedPhotos[currentSlide])}`}
+                    aria-label={`Tap to Enlarge: ${getLocalizedCaption(curatedPhotos[currentSlide])}`}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openLightbox(curatedPhotos[currentSlide]);
+                      }
+                    }}
                   >
                     <img
                       src={curatedPhotos[currentSlide].url}
@@ -482,14 +488,14 @@ export const CampusGallery: React.FC = () => {
                     </div>
 
                     {/* Slide Counter on Image */}
-                    <div className="absolute top-3.5 end-3.5 z-10">
+                    <div aria-hidden="true" className="absolute top-3.5 end-3.5 z-10">
                       <span className="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-xs text-amber-300 border border-white/20">
                         {currentSlide + 1} / {curatedPhotos.length}
                       </span>
                     </div>
 
                     {/* Tap to Enlarge Indicator */}
-                    <div className="absolute bottom-3 end-3 z-10">
+                    <div aria-hidden="true" className="absolute bottom-3 end-3 z-10">
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-black/60 text-white backdrop-blur-xs border border-white/20">
                         <Maximize2 className="w-3 h-3 text-amber-300" /> Tap to Enlarge
                       </span>
@@ -528,21 +534,25 @@ export const CampusGallery: React.FC = () => {
                       </button>
 
                       {/* Slide Dots Indicator */}
-                      <div className="flex items-center gap-1.5" role="tablist" aria-label="Slides">
+                      <div className="flex items-center gap-1" role="tablist" aria-label="Slides">
                         {curatedPhotos.map((_, idx) => (
                           <button
                             key={idx}
                             type="button"
                             onClick={() => setCurrentSlide(idx)}
-                            className={`h-2 rounded-full transition-all cursor-pointer ${
-                              currentSlide === idx
-                                ? 'w-6 bg-emerald-600 dark:bg-emerald-400'
-                                : 'w-2 bg-slate-300 dark:bg-slate-700 hover:bg-slate-400'
-                            }`}
+                            className="min-w-[24px] min-h-[24px] flex items-center justify-center cursor-pointer rounded-full"
                             aria-label={`Go to slide ${idx + 1}`}
                             aria-selected={currentSlide === idx}
                             role="tab"
-                          />
+                          >
+                            <span
+                              className={`h-2 rounded-full transition-all block ${
+                                currentSlide === idx
+                                  ? 'w-6 bg-emerald-600 dark:bg-emerald-400'
+                                  : 'w-2 bg-slate-300 dark:bg-slate-700 hover:bg-slate-400'
+                              }`}
+                            />
+                          </button>
                         ))}
                       </div>
 
@@ -684,7 +694,7 @@ export const CampusGallery: React.FC = () => {
                         />
 
                         {/* Gradient Overlay on Hover */}
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
+                        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-5">
                           <div className="w-full flex items-center justify-between text-white">
                             <span className="text-xs font-bold flex items-center gap-1.5">
                               <Maximize2 className="w-4 h-4 text-amber-300" />

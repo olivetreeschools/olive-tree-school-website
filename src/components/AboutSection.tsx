@@ -120,13 +120,13 @@ export const AboutSection: React.FC = () => {
                   <span className="w-2 h-2 rounded-full bg-amber-600" /> {c.estBadge}
                 </span>
 
-                <h3
+                <h2
                   className={`font-heading text-2xl sm:text-3xl font-extrabold mt-2 leading-snug ${
                     theme === 'dark' ? 'text-white' : 'text-slate-900'
                   }`}
                 >
                   {c.heroCardTitle}
-                </h3>
+                </h2>
 
                 <p
                   className={`text-base mt-4 leading-relaxed ${
@@ -188,13 +188,18 @@ export const AboutSection: React.FC = () => {
                       : 'bg-slate-50 text-slate-900 border border-slate-200'
                   }`}
                 >
-                  <img
-                    src="/brainy-stars-logo.jpeg"
-                    alt="Brainy Stars International School"
-                    loading="lazy"
-                    decoding="async"
-                    className="h-10 w-auto object-contain rounded-md shrink-0 shadow-xs"
-                  />
+                  <picture>
+                    <source type="image/webp" srcSet="/brainy-stars-logo.webp" />
+                    <img
+                      src="/brainy-stars-logo.jpeg"
+                      alt="Brainy Stars International School"
+                      width={362}
+                      height={197}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-10 w-auto object-contain rounded-md shrink-0 shadow-xs"
+                    />
+                  </picture>
                   <div className="text-start">
                     <div
                       className={`text-xs font-bold leading-tight ${

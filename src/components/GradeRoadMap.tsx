@@ -275,7 +275,7 @@ export const GradeRoadMap: React.FC = () => {
                   onClick={() => setSelectedGrade(gradeKey)}
                   className={`py-3.5 px-3 rounded-xl text-sm sm:text-base font-bold transition-all flex flex-col items-center justify-center gap-1 cursor-pointer ${
                     isSelected
-                      ? 'bg-emerald-700 text-white shadow-xs'
+                      ? 'bg-emerald-800 text-white shadow-xs'
                       : theme === 'dark'
                       ? 'text-[#9DB0A6] hover:text-white hover:bg-[#0E1714]'
                       : 'text-slate-700 hover:bg-slate-100'

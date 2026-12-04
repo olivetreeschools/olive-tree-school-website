@@ -134,13 +134,18 @@ export const Hero: React.FC = () => {
                   : 'bg-white border-slate-200/90 text-slate-900'
               }`}
             >
-              <img
-                src="/brainy-stars-logo.jpeg"
-                alt="Brainy Stars International School"
-                loading="eager"
-                decoding="async"
-                className="h-7 xs:h-8 sm:h-9 w-auto object-contain rounded-md shrink-0"
-              />
+              <picture>
+                <source type="image/webp" srcSet="/brainy-stars-logo.webp" />
+                <img
+                  src="/brainy-stars-logo.jpeg"
+                  alt="Brainy Stars International School"
+                  width={362}
+                  height={197}
+                  loading="eager"
+                  decoding="async"
+                  className="h-7 xs:h-8 sm:h-9 w-auto object-contain rounded-md shrink-0"
+                />
+              </picture>
               <div className="h-5 sm:h-6 w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
               <div className="flex flex-col text-start justify-center min-w-0">
                 <span className={`text-[10px] sm:text-[11px] font-bold tracking-wide uppercase truncate leading-tight ${theme === 'dark' ? 'text-[#9DB0A6]' : 'text-slate-500'}`}>
@@ -266,16 +271,23 @@ export const Hero: React.FC = () => {
             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 w-28 h-6 bg-amber-400/30 rounded-xs transform -rotate-1 shadow-xs border-y border-dashed border-amber-500/60 z-30 pointer-events-none" />
 
             <div className="relative aspect-[16/10] sm:aspect-[4/3] w-full rounded-2xl overflow-hidden bg-slate-100 dark:bg-[#0E1714]">
-              <img
-                src="/assets/school/exterior/school-entrance-gate.jpeg"
-                alt="Olive Tree Nursery and Primary School campus entrance in Kaspa, Vellore"
-                width={1200}
-                height={900}
-                fetchPriority="high"
-                loading="eager"
-                decoding="async"
-                className="w-full h-full object-cover object-center transform hover:scale-102 transition-transform duration-700"
-              />
+              <picture className="w-full h-full block">
+                <source
+                  type="image/webp"
+                  srcSet="/assets/school/exterior/school-entrance-gate-800.webp 800w, /assets/school/exterior/school-entrance-gate.webp 1200w"
+                  sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 520px"
+                />
+                <img
+                  src="/assets/school/exterior/school-entrance-gate.jpeg"
+                  alt="Olive Tree Nursery and Primary School campus entrance in Kaspa, Vellore"
+                  width={1200}
+                  height={900}
+                  fetchPriority="high"
+                  loading="eager"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center transform hover:scale-102 transition-transform duration-700"
+                />
+              </picture>
               <div className="absolute inset-0 bg-gradient-to-t from-slate-900/50 via-transparent to-black/10 pointer-events-none" />
 
               {/* Floating Badge: Dual Curriculum */}

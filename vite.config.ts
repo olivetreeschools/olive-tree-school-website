@@ -81,4 +81,7 @@ function cloudflarePagesDevPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), cloudflarePagesDevPlugin()],
+  build: {
+    sourcemap: true,
+  },
 });
