@@ -1,7 +1,7 @@
 import type { Env } from './types.ts';
 import { readContentDoc } from './storage.ts';
 
-export const PRODUCTION_DOMAIN = 'https://olivetreeschools.org';
+export const PRODUCTION_DOMAIN = 'https://olivetreeschools.in';
 
 export interface PublishedLangSeo {
   title: string;
@@ -97,7 +97,7 @@ export function normalizeProductionUrl(raw: string, fallbackDomain = PRODUCTION_
   const val = (raw || '').trim();
   if (!val) return `${cleanDomain}/`;
   if (val.startsWith('http://') || val.startsWith('https://')) {
-    return val.replace(/https?:\/\/olivetreeschool\.in/gi, PRODUCTION_DOMAIN);
+    return val.replace(/https?:\/\/(?:olivetreeschool\.in|olivetreeschools\.org)/gi, PRODUCTION_DOMAIN);
   }
   return `${cleanDomain}${val.startsWith('/') ? val : `/${val}`}`;
 }

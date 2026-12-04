@@ -1,7 +1,7 @@
 # Olive Tree Nursery & Primary School — Website & Admin CMS
 
 **Kaspa, Vellore, Tamil Nadu** (In association with Brainy Stars International School)  
-Canonical Production Domain: `https://olivetreeschools.org`
+Canonical Production Domain: `https://olivetreeschools.in`
 
 Trilingual school website (**English**, **Tamil**, and **Urdu RTL**) and single-admin CMS (`/admin`) built with **React 19, TypeScript, Vite, Tailwind CSS v4**, and **Cloudflare Pages + Pages Functions + Workers KV (`OTS_KV`)**.
 
@@ -18,7 +18,7 @@ React + Vite SPA ──▶ Cloudflare Pages ──▶ Pages Functions (/api/*) �
   - Content editors for all 12 CMS sections (`siteConfig`, `homepage`, `announcements`, `notices`, `gallery`, `faqs`, `curriculum`, `grades`, `islamic`, `contact`, `translations`, `seo`).
   - **Media Library (`media:images/*`, `media:files/*`, `media:metadata/*`):** JPEG/PNG/WebP (2 MB) and PDF (5 MB) uploads with MIME & magic-byte validation, usage tracking, and safe deletion checks.
   - **Admission Enquiries & Campus Visits:** Search, status workflow, follow-ups, CSV export, and permanent deletion.
-  - **SEO Management:** Canonical domain (`https://olivetreeschools.org`), EN/TA/UR metadata, Open Graph/Twitter cards, Schema.org JSON-LD, `/sitemap.xml`, `/robots.txt`, and server-side HTML metadata injection (`functions/_middleware.ts`).
+  - **SEO Management:** Canonical domain (`https://olivetreeschools.in`), EN/TA/UR metadata, Open Graph/Twitter cards, Schema.org JSON-LD, `/sitemap.xml`, `/robots.txt`, and server-side HTML metadata injection (`functions/_middleware.ts`).
   - **Activity Logs:** Append-only KV audit trail (`audit:events:<revTs>_<id>`, 180-day TTL, backward-compatible with legacy `audit:log`), server-side filtering, and pagination.
   - **Backup & Restore (`schemaVersion: 2`):** Manifests (`backups:*`) + separate per-asset binary KV entries (`backups-assets:*`), portable JSON export (up to 24 MB), SHA-256 checksums, partial section restore, media-first recovery, best-effort rollback, and legacy `schemaVersion: 1` import compatibility.
 

@@ -17,7 +17,7 @@ import { MediaStorageService, SeoService } from '../../services';
 import type { Language, LanguageSeoFields, SeoConfig } from '../../types';
 import { ConfirmDialog } from './ConfirmDialog';
 
-const PRODUCTION_DOMAIN = 'https://olivetreeschools.org';
+const PRODUCTION_DOMAIN = 'https://olivetreeschools.in';
 
 const DEFAULT_SEO_CONFIG: SeoConfig = {
   siteName: 'Olive Tree School',
@@ -497,7 +497,7 @@ export const SeoManager: React.FC<SeoManagerProps> = ({ isDark, onDirtyChange })
                 className="w-full h-40 object-cover bg-slate-200"
               />
               <div className="p-3 space-y-1">
-                <div className="text-[10px] uppercase text-slate-500" dir="ltr">olivetreeschools.org</div>
+                <div className="text-[10px] uppercase text-slate-500" dir="ltr">olivetreeschools.in</div>
                 <div className="text-sm font-bold leading-snug">{currentLangSeo.ogTitle}</div>
                 <div className="text-xs text-slate-600 line-clamp-2">{currentLangSeo.ogDescription}</div>
               </div>
