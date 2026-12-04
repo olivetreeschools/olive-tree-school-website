@@ -50,16 +50,31 @@ export const Navbar: React.FC = () => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Tamil and Urdu labels are wider than English; promote Grades at xl (>=1280px)
-  // and Campus Life / Notice Board at 2xl (>=1536px) across languages so desktop
-  // typography remains comfortably readable (14–16px) without crowding or clipping.
+  // Tamil and Urdu labels are wider than English; when Admin Mode is active, the Admin pill
+  // also occupies right-cluster width. Keep Grades in "More" until 2xl (and Contact until xl
+  // at lg widths) for wide-label languages in Admin Mode so desktop nav never crowds or clips.
   const isWideLabelLang = language === 'ta' || language === 'ur';
   const showPromotedInBar = is2Xl;
-  const showGradesInBar = isWideLabelLang ? isXl : true;
+  const showGradesInBar = isWideLabelLang
+    ? isAdminAuthenticated
+      ? is2Xl
+      : isXl
+    : true;
+  const showContactInBar = isWideLabelLang && isAdminAuthenticated ? isXl : true;
   const promotedLinkClass = 'hidden 2xl:inline-flex ';
   const dropdownPromotedHideClass = '2xl:hidden ';
-  const gradesLinkClass = isWideLabelLang ? 'hidden xl:inline-flex ' : '';
-  const dropdownGradesHideClass = isWideLabelLang ? 'xl:hidden ' : 'hidden ';
+  const gradesLinkClass = isWideLabelLang
+    ? isAdminAuthenticated
+      ? 'hidden 2xl:inline-flex '
+      : 'hidden xl:inline-flex '
+    : '';
+  const dropdownGradesHideClass = isWideLabelLang
+    ? isAdminAuthenticated
+      ? '2xl:hidden '
+      : 'xl:hidden '
+    : 'hidden ';
+  const contactLinkClass = isWideLabelLang && isAdminAuthenticated ? 'hidden xl:inline-flex ' : '';
+  const dropdownContactHideClass = isWideLabelLang && isAdminAuthenticated ? 'xl:hidden ' : 'hidden ';
 
   // Primary desktop navigation links (Academic & General School prioritized)
   const primaryNavLinks = [
@@ -69,7 +84,7 @@ export const Navbar: React.FC = () => {
     { href: '#grades', id: 'grades', label: t.nav.grades, visibilityClass: gradesLinkClass },
     { href: '#gallery', id: 'gallery', label: t.nav.gallery, visibilityClass: promotedLinkClass },
     { href: '#notices', id: 'notices', label: t.nav.notices, visibilityClass: promotedLinkClass },
-    { href: '#contact', id: 'contact', label: t.nav.contact, visibilityClass: '' },
+    { href: '#contact', id: 'contact', label: t.nav.contact, visibilityClass: contactLinkClass },
   ];
 
   // Secondary desktop navigation links inside "More" dropdown
@@ -83,6 +98,7 @@ export const Navbar: React.FC = () => {
     { href: '#eligibility', id: 'eligibility', label: t.nav.eligibility, dropdownVisibilityClass: '', isShownInDropdown: true },
     { href: '#notices', id: 'notices', label: t.nav.notices, dropdownVisibilityClass: dropdownPromotedHideClass, isShownInDropdown: !showPromotedInBar },
     { href: '#faq', id: 'faq', label: t.nav.faq, dropdownVisibilityClass: '', isShownInDropdown: true },
+    { href: '#contact', id: 'contact', label: t.nav.contact, dropdownVisibilityClass: dropdownContactHideClass, isShownInDropdown: !showContactInBar },
   ];
 
   // All navigation links displayed inside the mobile drawer (matches Section A -> Section B -> Section C)
@@ -216,7 +232,7 @@ export const Navbar: React.FC = () => {
           : 'bg-white/95 border-b border-slate-200 text-slate-900 shadow-xs'
       }`}
     >
-      <div className="w-full px-3 sm:px-4 md:px-6 lg:px-5 xl:px-8 2xl:px-12 h-16 sm:h-[68px] lg:h-[68px] xl:h-[72px] flex items-center justify-between gap-2 lg:gap-3 xl:gap-4 2xl:gap-6">
+      <div className="w-full px-3 sm:px-4 md:px-6 lg:px-4 xl:px-6 2xl:px-10 h-16 sm:h-[68px] lg:h-[68px] xl:h-[72px] flex items-center justify-between gap-2 lg:gap-2.5 xl:gap-4 2xl:gap-6">
         {/* Brand Left: Official Logo from public/assets/branding/olive-tree-logo.jpeg */}
         <a
           href="#home"
@@ -232,18 +248,22 @@ export const Navbar: React.FC = () => {
               src="/assets/branding/olive-tree-logo.jpeg"
               alt="Olive Tree Nursery and Primary School"
               fetchPriority="high"
-              className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-10.5 xl:h-11 w-auto max-w-[130px] xs:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
+              className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-9 xl:h-10.5 2xl:h-11 w-auto max-w-[130px] xs:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
             />
           </div>
         </a>
 
         {/* Desktop Navigation Links: Primary shortcuts + Compact "More" dropdown */}
         <nav
-          className={`hidden lg:flex items-center min-w-0 font-semibold ${
+          className={`hidden lg:flex flex-1 justify-center items-center min-w-0 font-semibold ${
             language === 'ta'
-              ? 'gap-2.5 xl:gap-3.5 2xl:gap-4.5 text-[15px] xl:text-[15.5px]'
+              ? isAdminAuthenticated
+                ? 'gap-1.5 xl:gap-3 2xl:gap-4 text-[13.5px] xl:text-[14.5px] 2xl:text-[15.5px]'
+                : 'gap-2 xl:gap-3.5 2xl:gap-4.5 text-[14.5px] xl:text-[15px] 2xl:text-[15.5px]'
               : language === 'ur'
-              ? 'gap-2.5 xl:gap-4 2xl:gap-5 text-[15px] xl:text-[16px]'
+              ? isAdminAuthenticated
+                ? 'gap-2 xl:gap-3.5 2xl:gap-4.5 text-[14px] xl:text-[15px] 2xl:text-[16px]'
+                : 'gap-2.5 xl:gap-4 2xl:gap-5 text-[15px] xl:text-[16px]'
               : 'gap-2.5 xl:gap-4 2xl:gap-5 text-[14px] xl:text-[15px]'
           }`}
           aria-label="Main Navigation"
@@ -278,9 +298,13 @@ export const Navbar: React.FC = () => {
               aria-haspopup="true"
               className={`py-1.5 px-2 xl:px-2.5 rounded-lg whitespace-nowrap inline-flex items-center gap-1 transition-all border-b-2 cursor-pointer ${
                 language === 'ta'
-                  ? 'text-[15px] xl:text-[15.5px]'
+                  ? isAdminAuthenticated
+                    ? 'text-[13.5px] xl:text-[14.5px] 2xl:text-[15.5px]'
+                    : 'text-[14.5px] xl:text-[15px] 2xl:text-[15.5px]'
                   : language === 'ur'
-                  ? 'text-[15px] xl:text-[16px]'
+                  ? isAdminAuthenticated
+                    ? 'text-[14px] xl:text-[15px] 2xl:text-[16px]'
+                    : 'text-[15px] xl:text-[16px]'
                   : 'text-[14px] xl:text-[15px]'
               } ${
                 isSecondaryActive
@@ -350,7 +374,7 @@ export const Navbar: React.FC = () => {
                 key={lang.code}
                 type="button"
                 onClick={() => handleLanguageChange(lang.code)}
-                className={`px-2 xl:px-2.5 2xl:px-3 py-1 xl:py-1.5 text-[13px] xl:text-[13.5px] font-bold rounded-md xl:rounded-lg transition-all shrink-0 cursor-pointer ${lang.font}`}
+                className={`px-1.5 xl:px-2.5 2xl:px-3 py-1 xl:py-1.5 text-[12px] xl:text-[13px] 2xl:text-[13.5px] font-bold rounded-md xl:rounded-lg transition-all shrink-0 cursor-pointer ${lang.font}`}
                 style={
                   language === lang.code
                     ? { backgroundColor: '#133829', color: '#FFFFFF' }
@@ -388,7 +412,7 @@ export const Navbar: React.FC = () => {
           {/* Admin Indicator pill if authenticated */}
           {isAdminAuthenticated && (
             <span
-              className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 xl:py-1.5 rounded-lg text-xs font-bold border ${
+              className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 xl:py-1.5 rounded-lg text-[11px] xl:text-xs font-bold border whitespace-nowrap shrink-0 ${
                 liveEditMode
                   ? theme === 'dark'
                     ? 'bg-amber-950/80 text-amber-300 border-amber-700'
@@ -407,7 +431,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={openAdmissionModal}
-            className="shrink-0 whitespace-nowrap px-3 lg:px-3.5 xl:px-4 2xl:px-5 py-2 xl:py-2.5 rounded-lg xl:rounded-xl font-bold text-xs xl:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer group hover:opacity-90"
+            className="shrink-0 whitespace-nowrap px-2.5 lg:px-3 xl:px-4 2xl:px-5 py-2 xl:py-2.5 rounded-lg xl:rounded-xl font-bold text-xs xl:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer group hover:opacity-90"
             style={{ backgroundColor: '#D93829', color: '#FFFFFF' }}
           >
             <span style={{ color: '#FFFFFF' }}>{t.nav.applyNow.replace(/→/g, '').trim()}</span>
