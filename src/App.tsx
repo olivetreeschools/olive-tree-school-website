@@ -143,7 +143,15 @@ export function PreviewReceiver() {
 }
 
 export function AppContent() {
-  const { theme, language, isAdminAuthenticated, authLoading } = useSchool();
+  const {
+    theme,
+    language,
+    isAdminAuthenticated,
+    authLoading,
+    isAdmissionModalOpen,
+    isVisitModalOpen,
+    isAdminLoginModalOpen,
+  } = useSchool();
   const [pathname, setPathname] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -236,13 +244,15 @@ export function AppContent() {
       {/* Contact & Kaspa Vellore Location Footer */}
       <ContactFooter />
 
-      {/* Modals & Interactive Overlays */}
-      <Suspense fallback={null}>
-        <AdmissionModal />
-        <CampusVisitModal />
-        <AdminLoginModal />
-        <AdminDock />
-      </Suspense>
+      {/* Modals & Interactive Overlays (fetched only when opened/authenticated) */}
+      {(isAdmissionModalOpen || isVisitModalOpen || isAdminLoginModalOpen || isAdminAuthenticated) && (
+        <Suspense fallback={null}>
+          {isAdmissionModalOpen && <AdmissionModal />}
+          {isVisitModalOpen && <CampusVisitModal />}
+          {isAdminLoginModalOpen && <AdminLoginModal />}
+          {isAdminAuthenticated && <AdminDock />}
+        </Suspense>
+      )}
 
       {/* Floating Direct WhatsApp Action */}
       <FloatingWhatsApp />

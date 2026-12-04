@@ -410,7 +410,7 @@ export const CampusGallery: React.FC = () => {
                       </div>
 
                       {/* Category Badge */}
-                      <div className="absolute top-3.5 start-3.5 z-10">
+                      <div aria-hidden="true" className="absolute top-3.5 start-3.5 z-10">
                         <span className="text-xs font-mono font-bold px-3 py-1 rounded-full shadow-sm bg-emerald-700 text-white border border-emerald-800">
                           {getCategoryBadgeLabel(photo.category)}
                         </span>
@@ -481,7 +481,7 @@ export const CampusGallery: React.FC = () => {
                     />
 
                     {/* Category Badge */}
-                    <div className="absolute top-3.5 start-3.5 z-10">
+                    <div aria-hidden="true" className="absolute top-3.5 start-3.5 z-10">
                       <span className="text-xs font-mono font-bold px-3 py-1 rounded-full shadow-sm bg-emerald-700 text-white border border-emerald-800">
                         {getCategoryBadgeLabel(curatedPhotos[currentSlide].category)}
                       </span>
@@ -707,7 +707,7 @@ export const CampusGallery: React.FC = () => {
                         </div>
 
                         {/* Category Badge */}
-                        <div className="absolute top-3.5 start-3.5 z-10">
+                        <div aria-hidden="true" className="absolute top-3.5 start-3.5 z-10">
                           <span className="text-xs font-mono font-bold px-3 py-1 rounded-full shadow-sm bg-emerald-700 text-white border border-emerald-800">
                             {getCategoryBadgeLabel(photo.category)}
                           </span>

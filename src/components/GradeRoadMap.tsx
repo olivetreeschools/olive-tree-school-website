@@ -424,7 +424,7 @@ export const GradeRoadMap: React.FC = () => {
                       )}
                       <div className="w-5 h-5 rounded-full bg-[#D97706]/20 border-2 border-[#D97706] shrink-0 mt-1" />
                       <div className="flex-1 min-w-0">
-                        <span className="text-xs font-mono font-bold text-[#D97706] uppercase tracking-wide block">
+                        <span className="text-xs font-mono font-bold text-[#B45309] dark:text-[#FBBF24] uppercase tracking-wide block">
                           {slot.time}
                         </span>
                         <span
@@ -444,7 +444,7 @@ export const GradeRoadMap: React.FC = () => {
                     ? 'border-[#243B32] bg-[#16241F] text-[#9DB0A6]'
                     : 'border-slate-200 bg-white text-slate-800'
                 }`}>
-                  <span className="font-bold text-[#D97706] dark:text-[#FDE68A]">
+                  <span className="font-bold text-[#B45309] dark:text-[#FDE68A]">
                     {t.grades.personalizedCareTitle}:
                   </span>{' '}
                   {t.grades.personalizedCareDesc}
