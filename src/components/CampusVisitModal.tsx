@@ -128,7 +128,7 @@ Thank you.`;
     const msg = formattedWaMessage || buildVisitMessage();
     setFormattedWaMessage(msg);
 
-    // Persist structured campus visit record to Cloudflare R2 (non-blocking for WhatsApp)
+    // Persist structured campus visit record to Cloudflare Workers KV (non-blocking for WhatsApp)
     CampusVisitService.submit({
       parentName: parentName.trim(),
       phone: phone.trim(),

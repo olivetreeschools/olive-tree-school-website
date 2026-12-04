@@ -177,7 +177,7 @@ Thank you.`;
     const msg = formattedWaMessage || buildWhatsAppMessage();
     setFormattedWaMessage(msg);
 
-    // Persist structured admission record to Cloudflare R2 (non-blocking for WhatsApp)
+    // Persist structured admission record to Cloudflare Workers KV (non-blocking for WhatsApp)
     AdmissionEnquiryService.submit({
       studentName: studentName.trim(),
       age: age.trim(),

@@ -3,23 +3,24 @@
 **Kaspa, Vellore, Tamil Nadu** (In association with Brainy Stars International School)  
 Canonical Production Domain: `https://olivetreeschools.org`
 
-Modern, accessible, trilingual school website (English, Tamil, and Urdu with RTL support) and full-page Admin CMS (`/admin`) built with **React 19, TypeScript, Vite, Tailwind CSS v4**, and **Cloudflare Pages Functions + R2**.
+Trilingual school website (**English**, **Tamil**, and **Urdu RTL**) and single-admin CMS (`/admin`) built with **React 19, TypeScript, Vite, Tailwind CSS v4**, and **Cloudflare Pages + Pages Functions + Workers KV (`OTS_KV`)**.
 
 ---
 
 ## Architecture Overview
 
-- **Public Website (`/`):** Single Page Application with trilingual support (English, Tamil, Urdu RTL), light/dark themes, admission & campus visit enquiry modals, notice board, gallery, curriculum, grade roadmap, eligibility checker, and WhatsApp integration.
-- **Admin CMS (`/admin`):** Standalone full-page administration portal with:
-  - Dedicated login screen & `HttpOnly` HMAC-SHA256 cookie sessions + CSRF protection + login rate limiting.
-  - Dashboard overview with real R2 KPIs, charts, audit activity feed, and quick actions.
-  - Trilingual content editors (`Homepage`, `Announcements`, `Notice Board`, `Gallery`, `FAQs`, `Curriculum`, `Grades`, `Islamic Education`, `Translations`, `Academic Year & Brochure`, `Contact Information`).
-  - **SEO Management:** Canonical domain (`https://olivetreeschools.org`), EN/TA/UR metadata, Google & social sharing previews, Schema.org JSON-LD, `/sitemap.xml`, `/robots.txt`, and Cloudflare Pages HTML metadata injection (`functions/_middleware.ts`).
-  - **Isolated Draft Preview:** Preview unpublished changes in Desktop, Tablet, and Mobile viewports across EN/TA/UR without affecting live published content.
-  - **Admissions & Campus Visits:** Search, status workflow, follow-up dates, internal notes, bulk status updates, and CSV export.
-  - **R2 Media Library:** Multi-file image/PDF uploads with MIME & magic-byte validation, usage tracking, and safe deletion protection.
-  - **System Tools:** Activity logs, R2 backups (snapshot, JSON export/import, overwrite protection), revision history, and storage health diagnostics.
-- **Storage:** Cloudflare **R2 (`OTS_BUCKET`)** is the permanent source of truth. Optional **KV (`OTS_CACHE`)** acts only as a read-through cache. No traditional database is used.
+```text
+React + Vite SPA ──▶ Cloudflare Pages ──▶ Pages Functions (/api/*) ──▶ Workers KV (OTS_KV)
+```
+
+- **Public Website (`/`):** Trilingual SPA (EN/TA/UR RTL), light/dark themes, sticky navigation, campus gallery, notice board, curriculum, grade roadmap, eligibility checker, admission & campus visit enquiry modals (with anti-spam + WhatsApp integration).
+- **Admin CMS (`/admin`):** Full-page portal for a **single `admin` account** with:
+  - Content editors for all 12 CMS sections (`siteConfig`, `homepage`, `announcements`, `notices`, `gallery`, `faqs`, `curriculum`, `grades`, `islamic`, `contact`, `translations`, `seo`).
+  - **Media Library (`media:images/*`, `media:files/*`, `media:metadata/*`):** JPEG/PNG/WebP (2 MB) and PDF (5 MB) uploads with MIME & magic-byte validation, usage tracking, and safe deletion checks.
+  - **Admission Enquiries & Campus Visits:** Search, status workflow, follow-ups, CSV export, and permanent deletion.
+  - **SEO Management:** Canonical domain (`https://olivetreeschools.org`), EN/TA/UR metadata, Open Graph/Twitter cards, Schema.org JSON-LD, `/sitemap.xml`, `/robots.txt`, and server-side HTML metadata injection (`functions/_middleware.ts`).
+  - **Activity Logs:** Append-only KV audit trail (`audit:events:<revTs>_<id>`, 180-day TTL, backward-compatible with legacy `audit:log`), server-side filtering, and pagination.
+  - **Backup & Restore (`schemaVersion: 2`):** Manifests (`backups:*`) + separate per-asset binary KV entries (`backups-assets:*`), portable JSON export (up to 24 MB), SHA-256 checksums, partial section restore, media-first recovery, best-effort rollback, and legacy `schemaVersion: 1` import compatibility.
 
 ---
 
@@ -27,73 +28,99 @@ Modern, accessible, trilingual school website (English, Tamil, and Urdu with RTL
 
 ```text
 ├── functions/
-│   ├── _lib/               # Auth, PBKDF2/HMAC crypto, R2 storage, SEO HTML/sitemap engine, local dev adapter
-│   ├── api/                # Cloudflare Pages Functions (/api/auth/*, /api/content/*, /api/media/*, /api/enquiries, /api/backups, /api/audit, /api/health, /api/search, /api/staff)
-│   ├── _middleware.ts      # Server-side HTML SEO metadata injection for crawlers
-│   ├── sitemap.xml.ts      # Dynamic XML sitemap
-│   └── robots.txt.ts       # Dynamic robots.txt
+│   ├── _lib/
+│   │   ├── auth.ts             # Single-admin session cookies, CSRF validation, KV rate-limit wrappers
+│   │   ├── backup.ts           # v2 manifest, SHA-256 checksums, media dependency & collection helpers
+│   │   ├── crypto.ts           # PBKDF2-SHA256 password hashing & HMAC-SHA256 session signing
+│   │   ├── localDevAdapter.ts  # LocalFileKVNamespace & dev server Pages Functions dispatcher
+│   │   ├── rateLimit.ts        # Shared OTS_KV-backed rate limiter (with isolate fallback)
+│   │   ├── seo.ts              # Server-side SEO HTML injection & sitemap helpers
+│   │   ├── storage.ts          # OTS_KV content versioning, revisions, and append-only audit logs
+│   │   └── types.ts            # Shared Env, KV, Session, and CMS types
+│   ├── api/
+│   │   ├── auth/               # POST /api/auth/login, POST /api/auth/logout, GET /api/auth/session
+│   │   ├── content/[section].ts# GET/PUT CMS sections (drafts stripped for unauthenticated requests)
+│   │   ├── media/              # GET /api/media/list, POST /api/media/upload, GET/DELETE /api/media/[[path]]
+│   │   ├── audit.ts            # GET /api/audit (paginated/filtered activity logs)
+│   │   ├── backups.ts          # GET/POST/DELETE /api/backups (v2 snapshots, export, inspect, restore)
+│   │   ├── enquiries.ts        # Public POST (honeypot + KV rate limit) & admin GET/PATCH/DELETE
+│   │   ├── health.ts           # GET /api/health (KV & auth readiness summary)
+│   │   └── search.ts           # GET /api/search (global admin search)
+│   ├── _middleware.ts          # Injects dynamic SEO metadata into HTML responses
+│   ├── robots.txt.ts           # Dynamic robots.txt
+│   └── sitemap.xml.ts          # Dynamic sitemap.xml
 ├── scripts/
-│   └── hash-admin-password.mjs  # Generates PBKDF2-SHA256 password hashes for .dev.vars / Cloudflare Secrets
+│   └── hash-admin-password.mjs # Generates PBKDF2-SHA256 hashes for ADMIN_PASSWORD_HASH
+├── public/                     # Static school images, branding, and brochure assets
 ├── src/
-│   ├── components/         # Public website sections & modals
-│   ├── components/admin/   # Admin CMS 2.0 (/admin)
-│   ├── context/            # SchoolContext (shared R2 content, auth state, SEO sync)
-│   ├── data/               # Default trilingual translations & gallery metadata
-│   └── services/           # Frontend API client & typed service wrappers
-├── index.html
-├── vite.config.ts          # Includes local Cloudflare Pages Functions & SEO dev middleware
-└── wrangler.toml           # Cloudflare Pages & R2 binding configuration
+│   ├── components/             # Public website sections & modals
+│   ├── components/admin/       # Single-admin CMS UI (/admin)
+│   ├── context/                # SchoolContext (public content sync & admin session state)
+│   ├── data/                   # Default trilingual translations & gallery metadata
+│   └── services/               # Typed frontend API client
+├── vite.config.ts              # Vite config + local Pages Functions dev middleware
+└── wrangler.toml               # Cloudflare Pages & OTS_KV bindings (Production & Preview)
 ```
 
 ---
 
-## Local Setup (From a Fresh Clone)
+## Single-Admin Authentication & Security
+
+- **One admin role (`admin`):** Authenticated against `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD_HASH` (PBKDF2-SHA256, 100,000 iterations).
+- **Sessions & Cookies:** HMAC-SHA256 (`AUTH_SECRET`) signed cookies (`ots_session`) with 8-hour TTL, `HttpOnly`, `SameSite=Lax`, and `Secure` on HTTPS. Logout revokes the token `jti` in `OTS_KV` (`auth:revoked:<jti>`).
+- **CSRF Protection:** All mutating admin endpoints require `X-CSRF-Token` matching both the `ots_csrf` cookie and session payload.
+- **Rate Limiting & Anti-Spam:** `OTS_KV`-backed rate limiting (5 attempts / 10 minutes per IP) protects `POST /api/auth/login` and `POST /api/enquiries` (which also enforces honeypot & input validation). *(Note: Workers KV is eventually consistent without atomic increments; see `functions/_lib/rateLimit.ts`.)*
+
+---
+
+## Local Development
 
 1. **Install dependencies:**
-   ```bash
+   ```powershell
    npm install
    ```
-
-2. **Generate a local administrator password hash:**
-   ```bash
+2. **Generate a local admin password hash:**
+   ```powershell
    node scripts/hash-admin-password.mjs "your-strong-admin-password"
    ```
-
-3. **Create `.dev.vars` (excluded from Git via `.gitignore`):**
-   Copy `.dev.vars.example` to `.dev.vars` and fill in your generated values:
-   ```ini
-   ADMIN_USERNAME=admin
-   ADMIN_PASSWORD_HASH=pbkdf2_sha256$100000$...
-   AUTH_SECRET=replace-with-a-random-64-char-hex-secret
-   ```
-
-4. **Start the local development server:**
-   ```bash
+3. **Create `.dev.vars` (gitignored):**
+   Copy `.dev.vars.example` to `.dev.vars` and set `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, and `AUTH_SECRET` (32+ random chars).
+4. **Start local dev server:**
+   ```powershell
    npm run dev
    ```
-   - Public website: `http://localhost:5173/`
+   - Public site: `http://localhost:5173/`
    - Admin CMS: `http://localhost:5173/admin`
-   - Local development automatically stores R2 objects in `.wrangler-local-r2/` (also excluded from Git).
+   - Local KV data is persisted in `.wrangler-local-kv/` (gitignored).
 
 ---
 
-## Cloudflare Production Configuration
+## Cloudflare Pages Environments, Bindings & Secrets
 
-When deploying to **Cloudflare Pages**, configure the following in your Cloudflare Pages project dashboard:
+Cloudflare Pages projects with `wrangler.toml` use **Wrangler-managed bindings** per deployed environment (making Dashboard bindings read-only/greyed out in the UI until a branch with updated `wrangler.toml` deploys to that environment).
 
-1. **R2 Bucket Binding:** Bind `OTS_BUCKET` (see `wrangler.toml`).
-2. **Optional KV Cache Binding:** Bind `OTS_CACHE` if you want 60s read-through caching for public content reads.
-3. **Environment Secrets (Encrypted):**
-   - `ADMIN_USERNAME`
-   - `ADMIN_PASSWORD_HASH` (generated via `node scripts/hash-admin-password.mjs`)
-   - `AUTH_SECRET` (random 32+ byte secret)
+| Environment | Branch | KV Binding | KV Namespace Name | KV Namespace ID | R2 |
+|---|---|---|---|---|---|
+| **Production** | `main` | `OTS_KV` | `olive-tree-school-content-prod` | `aaec7735e7e24bf2b95cab120f5bbd2b` | None |
+| **Preview** | `cloudflare-kv-preview` | `OTS_KV` | `olive-tree-school-content-preview` | `33be26b6724140998e6abf018e5ceaa7` | None |
+
+**Required Encrypted Secrets (both Production & Preview):**
+- `ADMIN_USERNAME`
+- `ADMIN_PASSWORD_HASH`
+- `AUTH_SECRET`
+
+**Pages Build Settings:**
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Functions directory: `functions`
 
 ---
 
-## Verification & Build Scripts
+## Verification & Build Commands
 
-```bash
-npm run lint     # ESLint / oxlint checks
-npx tsc -b       # TypeScript compilation check
-npm run build    # Production Vite build (dist/)
+```powershell
+npx tsx scratch/test-cloudflare-admin-api.ts         # 27 KV, auth, security, audit & v2 backup tests
+npm run lint                                         # oxlint static analysis
+npm run build                                        # TypeScript check + Vite production build (dist/)
+npx --yes wrangler pages functions build functions   # Cloudflare Pages Functions bundle check
 ```

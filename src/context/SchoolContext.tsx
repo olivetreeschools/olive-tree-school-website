@@ -160,7 +160,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [theme]);
 
-  // 2. Shared Content State (Backed by Cloudflare R2 / Local Dev R2 Adapter)
+  // 2. Shared Content State (Backed by Cloudflare Workers KV / Local Dev KV Adapter)
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_CONFIG);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [galleryPhotos, setGalleryPhotos] = useState<GalleryPhoto[]>(defaultGalleryPhotos);
@@ -235,7 +235,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         }
       }
     } catch {
-      // Graceful fallback to static defaults when R2 is not yet initialized
+      // Graceful fallback to static defaults when Workers KV is not yet initialized
     }
   }, []);
 
@@ -312,7 +312,7 @@ export const SchoolProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setMeta('meta[name="twitter:image"]', 'content', langSeo?.twitterImage || langSeo?.ogImage);
   }, [language, siteConfig.admissionYear, publishedOverrides.seo]);
 
-  // Dynamically interpolated trilingual schema + R2 published content overrides
+  // Dynamically interpolated trilingual schema + Workers KV published content overrides
   const t = useMemo(() => {
     const base = getInterpolatedTranslations(language, siteConfig);
     const langOverrides: Partial<TranslationSchema> = {};

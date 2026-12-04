@@ -714,9 +714,9 @@ export const SystemPages: React.FC<SystemPagesProps> = ({ sectionId, isDark, onN
             {settingsTab === 'contact' && `Primary Desk: ${siteConfig.primaryPhone} • ${siteConfig.email}.`}
             {settingsTab === 'languages' && 'Supported languages: English (en), Tamil (ta), Urdu (ur, RTL).'}
             {settingsTab === 'appearance' && 'Admin dashboard light/dark theme is stored independently from the public site.'}
-            {settingsTab === 'media' && 'R2 media limits: Images (JPEG/PNG/WebP, 2 MB, magic-byte checked), PDFs (5 MB).'}
+            {settingsTab === 'media' && 'KV media limits: Images (JPEG/PNG/WebP, 2 MB, magic-byte checked), PDFs (5 MB).'}
             {settingsTab === 'security' && 'PBKDF2-SHA256 (100k), HMAC-SHA256 HttpOnly sessions, CSRF tokens, server-side logout revocation.'}
-            {settingsTab === 'backups' && 'Full JSON snapshots stored under backups/ in R2 with overwrite conflict detection.'}
+            {settingsTab === 'backups' && 'v2 manifests + per-asset media snapshots stored in Workers KV with SHA-256 verification and overwrite conflict detection.'}
             {settingsTab === 'general' && `Brochure URL: ${siteConfig.brochureUrl || '/assets/brochure/olive-tree-school-brochure-2026.pdf'}`}
           </p>
           <div className="pt-2">
