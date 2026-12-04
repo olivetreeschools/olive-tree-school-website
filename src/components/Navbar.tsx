@@ -248,7 +248,7 @@ export const Navbar: React.FC = () => {
               src="/assets/branding/olive-tree-logo.jpeg"
               alt="Olive Tree Nursery and Primary School"
               fetchPriority="high"
-              className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-9 xl:h-10.5 2xl:h-11 w-auto max-w-[130px] xs:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
+              className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-9 xl:h-10.5 2xl:h-11 w-auto max-w-[108px] xs:max-w-[126px] sm:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
             />
           </div>
         </a>
@@ -353,11 +353,11 @@ export const Navbar: React.FC = () => {
           </div>
         </nav>
 
-        {/* Right Action Cluster: Language Switcher + Theme Toggle + Admin Badge + Apply CTA */}
-        <div className="hidden sm:flex items-center gap-2 lg:gap-2 xl:gap-3 2xl:gap-3.5 shrink-0">
-          {/* Segmented Trilingual Selector */}
+        {/* Single Unified Right Action Cluster: Language Switcher + Theme Toggle + Admin Badge + Apply CTA + Mobile Menu */}
+        <div className="flex items-center gap-1.5 sm:gap-2 xl:gap-3 2xl:gap-3.5 shrink-0">
+          {/* Segmented Trilingual Selector (Single Instance) */}
           <div
-            className={`p-0.5 xl:p-1 rounded-lg xl:rounded-xl flex items-center border ${
+            className={`p-0.5 xl:p-1 rounded-lg xl:rounded-xl flex items-center border shrink-0 ${
               theme === 'dark'
                 ? 'bg-[#16241F] border-[#243B32]'
                 : 'bg-slate-100 border-slate-200'
@@ -374,7 +374,7 @@ export const Navbar: React.FC = () => {
                 key={lang.code}
                 type="button"
                 onClick={() => handleLanguageChange(lang.code)}
-                className={`px-1.5 xl:px-2.5 2xl:px-3 py-1 xl:py-1.5 text-[12px] xl:text-[13px] 2xl:text-[13.5px] font-bold rounded-md xl:rounded-lg transition-all shrink-0 cursor-pointer ${lang.font}`}
+                className={`px-1.5 sm:px-2 xl:px-2.5 2xl:px-3 py-0.5 sm:py-1 xl:py-1.5 text-[10.5px] sm:text-xs lg:text-[12px] xl:text-[13px] 2xl:text-[13.5px] font-bold rounded-md xl:rounded-lg transition-all shrink-0 cursor-pointer ${lang.font}`}
                 style={
                   language === lang.code
                     ? { backgroundColor: '#133829', color: '#FFFFFF' }
@@ -390,13 +390,13 @@ export const Navbar: React.FC = () => {
             ))}
           </div>
 
-          {/* Theme Toggle Sun / Moon Button */}
+          {/* Theme Toggle Sun / Moon Button (Single Instance) */}
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={t.nav.themeToggle}
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className={`p-2 xl:p-2.5 rounded-lg xl:rounded-xl border transition-colors shadow-xs active:scale-95 cursor-pointer ${
+            className={`w-8 h-8 sm:w-9 sm:h-9 lg:w-auto lg:h-auto lg:p-2 xl:p-2.5 flex items-center justify-center rounded-lg xl:rounded-xl border transition-colors shadow-xs active:scale-95 cursor-pointer shrink-0 ${
               theme === 'dark'
                 ? 'bg-[#16241F] text-[#FBBF24] border-[#243B32] hover:bg-[#1E2E28]'
                 : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100'
@@ -412,7 +412,7 @@ export const Navbar: React.FC = () => {
           {/* Admin Indicator pill if authenticated */}
           {isAdminAuthenticated && (
             <span
-              className={`inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 xl:py-1.5 rounded-lg text-[11px] xl:text-xs font-bold border whitespace-nowrap shrink-0 ${
+              className={`hidden md:inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 xl:py-1.5 rounded-lg text-[11px] xl:text-xs font-bold border whitespace-nowrap shrink-0 ${
                 liveEditMode
                   ? theme === 'dark'
                     ? 'bg-amber-950/80 text-amber-300 border-amber-700'
@@ -431,7 +431,7 @@ export const Navbar: React.FC = () => {
           <button
             type="button"
             onClick={openAdmissionModal}
-            className="shrink-0 whitespace-nowrap px-2.5 lg:px-3 xl:px-4 2xl:px-5 py-2 xl:py-2.5 rounded-lg xl:rounded-xl font-bold text-xs xl:text-sm shadow-md transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer group hover:opacity-90"
+            className="hidden sm:inline-flex shrink-0 whitespace-nowrap px-2.5 sm:px-3 xl:px-4 2xl:px-5 py-1.5 sm:py-2 xl:py-2.5 rounded-lg xl:rounded-xl font-bold text-xs xl:text-sm shadow-md transition-all active:scale-95 items-center gap-1.5 cursor-pointer group hover:opacity-90"
             style={{ backgroundColor: '#D93829', color: '#FFFFFF' }}
           >
             <span style={{ color: '#FFFFFF' }}>{t.nav.applyNow.replace(/→/g, '').trim()}</span>
@@ -442,66 +442,12 @@ export const Navbar: React.FC = () => {
               →
             </span>
           </button>
-        </div>
 
-        {/* Mobile Menu Button & Compact Mobile Controls */}
-        <div className="flex items-center gap-1 xs:gap-1.5 sm:gap-2 lg:hidden shrink-0">
-          {/* Mobile Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={t.nav.themeToggle}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            className={`w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center rounded-lg sm:rounded-xl border cursor-pointer transition-colors shrink-0 active:scale-95 ${
-              theme === 'dark'
-                ? 'bg-[#16241F] text-[#FBBF24] border-[#243B32]'
-                : 'bg-[#F2F6F3] text-[#133829] border-[#E8E4DC]'
-            }`}
-          >
-            {theme === 'dark' ? (
-              <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FBBF24]" />
-            ) : (
-              <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#133829]" />
-            )}
-          </button>
-
-          {/* Mobile Language Switcher */}
-          <div
-            className={`p-0.5 rounded-lg sm:rounded-xl flex items-center border text-[10px] xs:text-[11px] sm:text-xs shrink-0 ${
-              theme === 'dark' ? 'bg-[#16241F] border-[#243B32]' : 'bg-[#F2F6F3] border-[#E8E4DC]'
-            }`}
-            role="group"
-            aria-label="Language Selector"
-          >
-            {[
-              { code: 'en' as const, label: 'EN', font: '' },
-              { code: 'ta' as const, label: 'தமிழ்', font: 'font-tamil' },
-              { code: 'ur' as const, label: 'اردو', font: 'font-urdu' },
-            ].map((lang) => (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => handleLanguageChange(lang.code)}
-                className={`px-1.5 xs:px-2 py-0.5 sm:py-1 rounded-md sm:rounded-lg font-bold transition-all shrink-0 cursor-pointer ${lang.font}`}
-                style={
-                  language === lang.code
-                    ? { backgroundColor: '#133829', color: '#FFFFFF' }
-                    : {
-                        backgroundColor: 'transparent',
-                        color: theme === 'dark' ? '#E2E8F0' : '#334155',
-                      }
-                }
-              >
-                {lang.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Hamburger Menu Toggle Button */}
+          {/* Hamburger Menu Toggle Button (< 1024px only) */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-colors cursor-pointer shrink-0 active:scale-95 ${
+            className={`lg:hidden w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-lg sm:rounded-xl transition-colors cursor-pointer shrink-0 active:scale-95 ${
               theme === 'dark'
                 ? 'text-[#F3F7F4] hover:bg-[#16241F]'
                 : 'text-[#133829] hover:bg-[#F2F6F3]'

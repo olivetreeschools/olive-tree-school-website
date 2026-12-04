@@ -124,3 +124,23 @@ npm run lint                                         # oxlint static analysis
 npm run build                                        # TypeScript check + Vite production build (dist/)
 npx --yes wrangler pages functions build functions   # Cloudflare Pages Functions bundle check
 ```
+
+---
+
+## Security Headers & Rate-Limiting Notes
+
+- **Security Headers (`public/_headers`):** Serves `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy`, and `Content-Security-Policy-Report-Only` (allowing Google Fonts and the Google Maps embed).
+- **Rate Limiting:** `POST /api/auth/login` and `POST /api/enquiries` use `OTS_KV`-backed rate limiting (`5` attempts / `10` minutes). Workers KV is eventually consistent without atomic `INCR`; for strict edge-level atomic rate limiting, configure Cloudflare WAF Rate Limiting rules in the Dashboard.
+
+---
+
+## Production Backup & Recovery Procedure
+
+1. **Routine CMS + Media Backup (`/admin` → System → Backup & Restore):**
+   - Click **Create KV Backup Snapshot** (`v2` manifest + per-asset `backups-assets:*` KV keys) and/or **Export JSON** (`olive-tree-backup-YYYY-MM-DD.json`, up to 24 MB).
+   - Store exported JSON files securely outside Git (backups are not committed to the repository).
+2. **Full KV Disaster Backup (`wrangler` CLI, read-only):**
+   - Use `wrangler kv key list --namespace-id aaec7735e7e24bf2b95cab120f5bbd2b --remote` and `wrangler kv key get` to archive `cms:content:*`, `enquiries:*`, `audit:events:*`, `revisions:*`, and `media:*`.
+3. **Recovery Procedure:**
+   - **CMS & Media:** Log in to `/admin` → **Backup & Restore** → **Import & Restore JSON** → validate checksums (`Valid`) and restore selected sections (media is restored before CMS references, with best-effort rollback on KV write failure).
+   - **Enquiries / Audit:** Restore individual `enquiries:*` or `audit:events:*` keys via `wrangler kv key put` only if needed, without overwriting live `cms:content:*` keys.
