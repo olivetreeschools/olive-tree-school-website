@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { SchoolContext, SchoolProvider, deepMerge, useSchool, type SchoolContextValue } from './context/SchoolContext';
 import { getInterpolatedTranslations } from './data/translations';
 import type { ContentSectionKey, Language, NoticeItem, SiteConfig, TranslationSchema } from './types';
@@ -15,13 +15,26 @@ import { EligibilityChecker } from './components/EligibilityChecker';
 import { NoticeBoard } from './components/NoticeBoard';
 import { FAQSection } from './components/FAQSection';
 import { ContactFooter } from './components/ContactFooter';
-import { AdmissionModal } from './components/AdmissionModal';
-import { CampusVisitModal } from './components/CampusVisitModal';
-import { AdminLoginModal } from './components/AdminLoginModal';
-import { AdminDock } from './components/AdminDock';
-import { AdminLoginPage } from './components/admin/AdminLoginPage';
-import { AdminLayout } from './components/admin/AdminLayout';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+
+const AdmissionModal = lazy(() =>
+  import('./components/AdmissionModal').then((m) => ({ default: m.AdmissionModal }))
+);
+const CampusVisitModal = lazy(() =>
+  import('./components/CampusVisitModal').then((m) => ({ default: m.CampusVisitModal }))
+);
+const AdminLoginModal = lazy(() =>
+  import('./components/AdminLoginModal').then((m) => ({ default: m.AdminLoginModal }))
+);
+const AdminDock = lazy(() =>
+  import('./components/AdminDock').then((m) => ({ default: m.AdminDock }))
+);
+const AdminLoginPage = lazy(() =>
+  import('./components/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage }))
+);
+const AdminLayout = lazy(() =>
+  import('./components/admin/AdminLayout').then((m) => ({ default: m.AdminLayout }))
+);
 
 export function PreviewReceiver() {
   const parentCtx = useSchool();
@@ -130,7 +143,15 @@ export function PreviewReceiver() {
 }
 
 export function AppContent() {
-  const { theme, language, isAdminAuthenticated, authLoading } = useSchool();
+  const {
+    theme,
+    language,
+    isAdminAuthenticated,
+    authLoading,
+    isAdmissionModalOpen,
+    isVisitModalOpen,
+    isAdminLoginModalOpen,
+  } = useSchool();
   const [pathname, setPathname] = useState(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -157,7 +178,17 @@ export function AppContent() {
         </div>
       );
     }
-    return isAdminAuthenticated ? <AdminLayout /> : <AdminLoginPage />;
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#F4F6F5] text-slate-600 text-sm font-medium">
+            Loading administrator portal...
+          </div>
+        }
+      >
+        {isAdminAuthenticated ? <AdminLayout /> : <AdminLoginPage />}
+      </Suspense>
+    );
   }
 
   return (
@@ -213,13 +244,15 @@ export function AppContent() {
       {/* Contact & Kaspa Vellore Location Footer */}
       <ContactFooter />
 
-      {/* Modals & Interactive Overlays */}
-      <AdmissionModal />
-      <CampusVisitModal />
-      <AdminLoginModal />
-
-      {/* Floating Admin Dock (navigates to /admin) */}
-      <AdminDock />
+      {/* Modals & Interactive Overlays (fetched only when opened/authenticated) */}
+      {(isAdmissionModalOpen || isVisitModalOpen || isAdminLoginModalOpen || isAdminAuthenticated) && (
+        <Suspense fallback={null}>
+          {isAdmissionModalOpen && <AdmissionModal />}
+          {isVisitModalOpen && <CampusVisitModal />}
+          {isAdminLoginModalOpen && <AdminLoginModal />}
+          {isAdminAuthenticated && <AdminDock />}
+        </Suspense>
+      )}
 
       {/* Floating Direct WhatsApp Action */}
       <FloatingWhatsApp />

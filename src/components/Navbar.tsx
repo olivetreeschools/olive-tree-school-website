@@ -244,12 +244,21 @@ export const Navbar: React.FC = () => {
           aria-label="Olive Tree School Home"
         >
           <div className="bg-white rounded-xl p-1 sm:p-1.5 shadow-xs flex items-center justify-center border border-slate-200/50 dark:border-slate-800 shrink-0">
-            <img
-              src="/assets/branding/olive-tree-logo.jpeg"
-              alt="Olive Tree Nursery and Primary School"
-              fetchPriority="high"
-              className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-9 xl:h-10.5 2xl:h-11 w-auto max-w-[108px] xs:max-w-[126px] sm:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
-            />
+            <picture>
+              <source
+                type="image/webp"
+                srcSet="/assets/branding/olive-tree-logo-sm.webp 320w, /assets/branding/olive-tree-logo-md.webp 480w"
+                sizes="160px"
+              />
+              <img
+                src="/assets/branding/olive-tree-logo.jpeg"
+                alt="Olive Tree Nursery and Primary School"
+                width={1600}
+                height={722}
+                fetchPriority="high"
+                className="h-8 xs:h-9 sm:h-10 md:h-10.5 lg:h-9 xl:h-10.5 2xl:h-11 w-auto max-w-[108px] xs:max-w-[126px] sm:max-w-none object-contain group-hover:scale-102 transition-transform duration-200 shrink-0"
+              />
+            </picture>
           </div>
         </a>
 

@@ -563,7 +563,7 @@ export const DualCurriculum: React.FC<DualCurriculumProps> = ({ mode = 'both' })
           <button
             type="button"
             onClick={openAdmissionModal}
-            className="px-6 py-3.5 rounded-2xl bg-[#D97706] hover:bg-[#b45309] text-white text-sm font-extrabold transition-all shrink-0 shadow-md cursor-pointer hover:shadow-lg"
+            className="px-6 py-3.5 rounded-2xl bg-[#B45309] hover:bg-[#92400E] text-white text-sm font-extrabold transition-all shrink-0 shadow-md cursor-pointer hover:shadow-lg"
           >
             {t.curriculum.exploreFullSyllabus} →
           </button>

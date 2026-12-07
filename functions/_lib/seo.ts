@@ -41,13 +41,13 @@ export const DEFAULT_PUBLISHED_SEO: PublishedSeoConfig = {
       description:
         'Discover Olive Tree Nursery and Primary School in Vellore, offering quality academic education and Islamic Tarbiyah. Explore our curriculum, facilities and admissions for 2027–2028.',
       canonicalUrl: `${PRODUCTION_DOMAIN}/`,
-      ogTitle: 'Olive Tree School, Vellore | Admissions Open 2027–2028',
+      ogTitle: 'Olive Tree Nursery and Primary School, Vellore | Admissions 2027–28',
       ogDescription:
-        'Dual Curriculum of Academic Excellence (10 Subjects, 5 Languages) & Authentic Sunnah Tarbiyah (Quran with Tajweed) from Pre-KG to 5th Std in Kaspa, Vellore.',
+        'Discover Olive Tree Nursery and Primary School in Vellore, offering quality academic education and Islamic Tarbiyah. Explore our curriculum, facilities and admissions for 2027–2028.',
       ogImage: `${PRODUCTION_DOMAIN}/assets/branding/olive-tree-logo.jpeg`,
-      twitterTitle: 'Olive Tree School, Vellore | Admissions Open 2027–2028',
+      twitterTitle: 'Olive Tree Nursery and Primary School, Vellore | Admissions 2027–28',
       twitterDescription:
-        'Pre-KG to 5th Std Admissions Open at Olive Tree School (with Brainy Stars International), Kaspa, Vellore.',
+        'Discover Olive Tree Nursery and Primary School in Vellore, offering quality academic education and Islamic Tarbiyah. Explore our curriculum, facilities and admissions for 2027–2028.',
       twitterImage: `${PRODUCTION_DOMAIN}/assets/branding/olive-tree-logo.jpeg`,
       robots: 'index, follow',
     },
@@ -201,6 +201,7 @@ export function buildStructuredDataJson(
             closes: '16:00',
           },
         ],
+        sameAs: ['https://wa.me/918610113160'],
       },
       {
         '@type': 'WebSite',
